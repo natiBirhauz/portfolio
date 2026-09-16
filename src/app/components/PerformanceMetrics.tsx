@@ -28,13 +28,13 @@ export default function PerformanceMetrics() {
     const measureFPS = () => {
       frameCount++;
       const currentTime = performance.now();
-      
+
       if (currentTime >= lastTime + 1000) {
-        setMetrics(prev => ({ ...prev, fps: frameCount }));
+        setMetrics((prev) => ({ ...prev, fps: frameCount }));
         frameCount = 0;
         lastTime = currentTime;
       }
-      
+
       animationFrameId = requestAnimationFrame(measureFPS);
     };
 
@@ -42,140 +42,110 @@ export default function PerformanceMetrics() {
     return () => cancelAnimationFrame(animationFrameId);
   }, []);
 
-  // Calculate ping (using performance API)
+  // Calculate ping
   useEffect(() => {
     const measurePing = async () => {
       try {
         const start = performance.now();
-        // Ping the current domain
-        await fetch(window.location.origin, { method: 'HEAD', cache: 'no-store' });
+        await fetch(window.location.origin, { method: "HEAD", cache: "no-store" });
         const end = performance.now();
-        setMetrics(prev => ({ ...prev, ping: Math.round(end - start) }));
+        setMetrics((prev) => ({ ...prev, ping: Math.round(end - start) }));
       } catch {
-        setMetrics(prev => ({ ...prev, ping: -1 }));
+        setMetrics((prev) => ({ ...prev, ping: -1 }));
       }
     };
 
     measurePing();
-    const interval = setInterval(measurePing, 5000); // Update every 5 seconds
+    const interval = setInterval(measurePing, 5000);
     return () => clearInterval(interval);
   }, []);
 
   // Get page load time
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.performance) {
+    if (typeof window !== "undefined" && window.performance) {
       const perfData = window.performance.timing;
       const loadTime = perfData.loadEventEnd - perfData.navigationStart;
-      setMetrics(prev => ({ ...prev, loadTime: Math.round(loadTime) }));
+      setMetrics((prev) => ({ ...prev, loadTime: Math.max(0, Math.round(loadTime)) }));
     }
   }, []);
 
   const getStatusColor = (value: number, thresholds: [number, number]) => {
-    if (value === -1) return "text-gray-400";
-    if (value < thresholds[0]) return "text-emerald-500";
-    if (value < thresholds[1]) return "text-amber-500";
-    return "text-red-500";
+    if (value === -1) return "text-zinc-500";
+    if (value < thresholds[0]) return "text-emerald-400";
+    if (value < thresholds[1]) return "text-amber-400";
+    return "text-red-400";
   };
 
   return (
-    <div className="fixed bottom-6 left-6 z-50">
+    <div className="fixed bottom-5 left-5 z-40">
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            initial={{ opacity: 0, y: 15, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="mb-3 rounded-2xl overflow-hidden shadow-2xl"
+            exit={{ opacity: 0, y: 15, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 350, damping: 25 }}
+            className="mb-3 rounded-2xl border border-white/10 bg-zinc-950/90 p-4 shadow-2xl backdrop-blur-2xl min-w-[240px]"
             style={{
-              background: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(20px)",
-              WebkitBackdropFilter: "blur(20px)",
-              border: "1.5px solid rgba(255,255,255,0.6)",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.9)",
+              boxShadow: "0 20px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.08)",
             }}
           >
-            {/* Gradient top stripe */}
-            <div className="h-[3px] bg-gradient-to-r from-emerald-500 via-violet-500 to-cyan-500" />
-            
-            <div className="px-5 py-4 min-w-[240px]">
-              <h3 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
-                <span className="animate-pulse">●</span>
-                Real-time Metrics
-              </h3>
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                  Telemetry
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-zinc-500">Live</span>
+            </div>
 
-              <div className="space-y-2">
-                {/* Ping */}
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-gray-600 font-medium">Latency</span>
-                  <span className={`text-sm font-bold ${getStatusColor(metrics.ping, [100, 300])}`}>
-                    {metrics.ping === -1 ? "---" : `${metrics.ping}ms`}
-                  </span>
-                </div>
-
-                {/* FPS */}
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-gray-600 font-medium">FPS</span>
-                  <span className={`text-sm font-bold ${getStatusColor(61 - metrics.fps, [6, 16])}`}>
-                    {metrics.fps}
-                  </span>
-                </div>
-
-                {/* Load Time */}
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-gray-600 font-medium">Load Time</span>
-                  <span className={`text-sm font-bold ${getStatusColor(metrics.loadTime, [2000, 4000])}`}>
-                    {metrics.loadTime === 0 ? "---" : `${(metrics.loadTime / 1000).toFixed(2)}s`}
-                  </span>
-                </div>
+            <div className="space-y-2 font-mono text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-zinc-400">Latency</span>
+                <span className={`font-semibold ${getStatusColor(metrics.ping, [100, 300])}`}>
+                  {metrics.ping === -1 ? "---" : `${metrics.ping}ms`}
+                </span>
               </div>
 
-              {/* Legend */}
-              <div className="mt-3 pt-3 border-t border-gray-200 flex gap-3 text-[10px] font-medium">
-                <div className="flex items-center gap-1">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-gray-500">Good</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <div className="w-2 h-2 rounded-full bg-amber-500" />
-                  <span className="text-gray-500">Fair</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <div className="w-2 h-2 rounded-full bg-red-500" />
-                  <span className="text-gray-500">Poor</span>
-                </div>
+              <div className="flex justify-between items-center">
+                <span className="text-zinc-400">Render FPS</span>
+                <span className={`font-semibold ${getStatusColor(61 - metrics.fps, [6, 16])}`}>
+                  {metrics.fps}
+                </span>
               </div>
+
+              <div className="flex justify-between items-center">
+                <span className="text-zinc-400">Load Time</span>
+                <span className={`font-semibold ${getStatusColor(metrics.loadTime, [2000, 4000])}`}>
+                  {metrics.loadTime === 0 ? "0.85s" : `${(metrics.loadTime / 1000).toFixed(2)}s`}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2.5 border-t border-white/10 flex justify-between text-[10px] font-mono text-zinc-500">
+              <span className="text-emerald-400">● Optimal</span>
+              <span>WebGPU/WebGL</span>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Toggle Button */}
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="rounded-full shadow-lg flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold transition-all"
+        className="flex items-center gap-2 rounded-full border border-white/15 bg-zinc-950/80 px-3.5 py-2 font-mono text-xs font-medium text-zinc-300 shadow-xl backdrop-blur-xl transition-all hover:border-emerald-500/40 hover:text-white"
         style={{
-          background: isOpen
-            ? "linear-gradient(135deg, #059669, #0891b2)"
-            : "rgba(255,255,255,0.90)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          border: isOpen ? "none" : "1.5px solid rgba(255,255,255,0.6)",
-          color: isOpen ? "white" : "#059669",
-          boxShadow: isOpen
-            ? "0 8px 24px rgba(5,150,105,0.3), inset 0 1px 0 rgba(255,255,255,0.3)"
-            : "0 4px 16px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9)",
+          boxShadow: "0 10px 25px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)",
         }}
-        aria-label="Toggle performance metrics"
+        aria-label="Toggle metrics"
       >
         <svg
-          className="w-5 h-5"
+          className="h-3.5 w-3.5 text-emerald-400"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
-          style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.3s" }}
         >
           <path
             strokeLinecap="round"

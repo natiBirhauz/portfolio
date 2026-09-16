@@ -22,8 +22,8 @@ const heebo = Heebo({
 });
 
 export const metadata: Metadata = {
-  title: "Nati Birhauz | Portfolio",
-  description: "my portfolio",
+  title: "Netanel (Nati) Birhauz | AI Engineer & Software Specialist",
+  description: "Interactive Canvas & 2D Low-Poly Portfolio of Netanel (Nati) Birhauz. Showcasing AI agent architectures, RAG frameworks, and software engineering.",
 };
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className="dark">
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -41,15 +41,14 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${heebo.variable} antialiased min-h-screen scroll-smooth`}
+        className={`${geistSans.variable} ${geistMono.variable} ${heebo.variable} font-sans bg-background text-foreground antialiased min-h-screen selection:bg-emerald-500/20 selection:text-emerald-300`}
       >
         <ThemeProvider>
           <LangProvider>
             <Navbar />
-            {/* md:pr-20 offsets content for the desktop sidebar only */}
-            <div className="md:pr-20 w-full">
+            <main className="w-full relative min-h-screen">
               {children}
-            </div>
+            </main>
           </LangProvider>
         </ThemeProvider>
       </body>

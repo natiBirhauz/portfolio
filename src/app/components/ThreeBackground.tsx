@@ -271,7 +271,7 @@ export default function ThreeBackground() {
   }, []);
 
   return (
-    <div ref={containerRef} className="fixed inset-0 z-[2]">
+    <div ref={containerRef} className="fixed inset-0 z-[2] pointer-events-none">
       <Canvas
         camera={{ position: [0, 0, 5], fov: 50 }}
         gl={{
@@ -280,13 +280,12 @@ export default function ThreeBackground() {
           powerPreference: "low-power",
         }}
         dpr={[1, 1.5]}
-        style={{ background: 'transparent', pointerEvents: 'auto' }}
+        style={{ background: 'transparent', pointerEvents: 'none' }}
       >
-        <ambientLight intensity={0.5} />
-        <pointLight position={[10, 10, 10]} intensity={0.3} />
+        <ambientLight intensity={0.6} />
+        <pointLight position={[10, 10, 10]} intensity={0.4} />
 
         <RainingShapes mouseRef={sharedMouse} />
-        <WaveGrid mouseRef={sharedMouse} />
       </Canvas>
     </div>
   );

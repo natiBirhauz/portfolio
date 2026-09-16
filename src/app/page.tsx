@@ -4,10 +4,11 @@ import Image from "next/image";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Reveal from "./components/Reveal";
-import NBLogo from "./components/NBLogo";
 import SkillSpotlight from "./components/SkillSpotlight";
 import PerformanceMetrics from "./components/PerformanceMetrics";
 import ThreeBackground from "./components/ThreeBackground";
+import LowPolyCanvas, { CanvasAIMode, CanvasDensity, CanvasEffects, CanvasTelemetry } from "./components/LowPolyCanvas";
+import CanvasAIDock from "./components/CanvasAIDock";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
@@ -17,47 +18,55 @@ import ChatAgent from "./components/AIChat/ChatAgent";
 const PROJECTS = [
   {
     key: 0,
+    index: "01",
     title: "DataMap",
     image: "/datamap.png",
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
-    tags: ["Python", "JavaScript", "TensorFlow", "LangGraph", "Git", "Vercel", "AI/ML Engineer", "Programmer"],
+    tags: ["Python", "TensorFlow", "LangGraph", "RAG", "Vercel", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
     accent: "from-emerald-500 to-teal-500",
+    glowColor: "rgba(160, 185, 129, 0.25)",
   },
   {
     key: 1,
+    index: "02",
     title: "EmotionFlow",
     image: "/emotionflow.png",
     link: "https://emotion-flow-llm-six.vercel.app/",
     git: "https://github.com/natiBirhauz/EmotionFlow-LLM",
-    tags: ["Python", "JavaScript", "AI/ML Engineer", "LangGraph", "Programmer"],
+    tags: ["Python", "JavaScript", "LangGraph", "LLMs", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
     accent: "from-purple-500 to-pink-500",
+    glowColor: "rgba(168, 85, 247, 0.25)",
   },
   {
     key: 2,
+    index: "03",
     title: "תמצא לי",
     image: "/tmtza.png",
     link: "https://isr-aeli.vercel.app/",
     git: null,
-    tags: ["Python", "JavaScript", "LangGraph", "PyTorch", "Vercel", "AI/ML Engineer"],
+    tags: ["Python", "PyTorch", "AI Search", "LangGraph", "Vercel"],
     download: null,
     hideViewProject: false,
-    accent: "from-violet-500 to-blue-500",
+    accent: "from-cyan-500 to-blue-500",
+    glowColor: "rgba(6, 182, 212, 0.25)",
   },
   {
     key: 3,
+    index: "04",
     title: "BallStrike",
     image: "/ballstrike.png",
     link: "https://github.com/natiBirhauz/BallStrike",
     git: "https://github.com/natiBirhauz/BallStrike",
-    tags: ["C#", "Unity", "Git", "Game Developer", "Programmer"],
+    tags: ["C#", "Unity 3D", "Physics Engine", "Game Dev", "M.Sc. Project"],
     download: "https://natibirhauz.itch.io/ball-strike",
     hideViewProject: true,
-    accent: "from-orange-500 to-red-500",
+    accent: "from-amber-500 to-red-500",
+    glowColor: "rgba(245, 158, 11, 0.25)",
   },
 ] as const;
 
@@ -69,6 +78,36 @@ const normalize = (s: string) => s.toLowerCase().trim();
 export default function Home() {
   const { t } = useLang();
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
+  const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
+  const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>("medium");
+  const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>({
+    motionSmear: false,
+    glow: false,
+    pixelate: false,
+    glitch: false,
+    pulse: false,
+  });
+  const [wireframeMode, setWireframeMode] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [canvasTelemetry, setCanvasTelemetry] = useState<CanvasTelemetry | null>(null);
+
+  const handleCanvasReset = () => {
+    setCanvasMode("core");
+    setWireframeMode(false);
+    setCanvasDensity("medium");
+    setCanvasEffects({
+      motionSmear: false,
+      glow: false,
+      pixelate: false,
+      glitch: false,
+      pulse: false,
+    });
+    setResetSignal((s) => s + 1);
+  };
+
+  const handleToggleEffect = (key: keyof CanvasEffects) => {
+    setCanvasEffects((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const skillLabels: Record<string, string> = {
     skills: t.skills.heading,
@@ -76,7 +115,6 @@ export default function Home() {
     languages: t.skills.languages,
   };
 
-  // Reset scroll to top on mount
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -84,348 +122,437 @@ export default function Home() {
   const handleBadgeClick = (item: string) => {
     const next = activeFilter === item ? null : item;
     setActiveFilter(next);
-    if (next) setTimeout(() => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" }), 100);
+    if (next) {
+      setTimeout(() => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" }), 100);
+    }
   };
 
   const isHighlighted = (tags: readonly string[]) =>
-    activeFilter === null || tags.some(tag => normalize(tag) === normalize(activeFilter));
+    activeFilter === null || tags.some((tag) => normalize(tag) === normalize(activeFilter));
 
   return (
-    <div className="relative overflow-x-clip min-h-screen w-full pt-16 md:pt-0">
-
-      {/* 3D Background */}
-      <ThreeBackground />
-
-      {/* 2D Low-Poly Triangulated Background - Delaunay Triangulation */}
-      <div className="fixed inset-0 z-[1]">
-        <svg className="w-full h-full" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-          {/* Animated morphing triangular mesh */}
-          {(() => {
-            const triangles = [];
-            // Pure light green/mint colors, no yellow
-            const colors = [
-              '#86efac', // light green
-              '#bbf7d0', // very light green
-              '#a7f3d0', // mint green
-              '#6ee7b7', // emerald light
-              '#d1fae5', // pale mint
-              '#dcfce7', // very pale green
-              '#ccfbf1', // cyan-green
-              '#a5f3fc', // light cyan
-              '#5eead4', // teal light
-            ];
-            
-            // Create a grid of points with random offsets (vertices)
-            const rows = 8;  // reduced from 15 for bigger triangles
-            const cols = 12; // reduced from 25 for bigger triangles
-            const points: [number, number][] = [];
-            
-            for (let row = 0; row <= rows; row++) {
-              for (let col = 0; col <= cols; col++) {
-                const x = (col / cols) * 1920 + (Math.random() - 0.5) * 60;
-                const y = (row / rows) * 1080 + (Math.random() - 0.5) * 60;
-                points.push([x, y]);
-              }
-            }
-            
-            // Simple grid-based triangulation (two triangles per quad)
-            for (let row = 0; row < rows; row++) {
-              for (let col = 0; col < cols; col++) {
-                const i = row * (cols + 1) + col;
-                const topLeft = points[i];
-                const topRight = points[i + 1];
-                const bottomLeft = points[i + cols + 1];
-                const bottomRight = points[i + cols + 2];
-                
-                // Create unique animation delays for each triangle
-                const delay1 = (row * 0.3 + col * 0.2).toFixed(1);
-                const delay2 = (row * 0.3 + col * 0.2 + 0.15).toFixed(1);
-                
-                // First triangle (top-left, top-right, bottom-left)
-                triangles.push(
-                  <polygon
-                    key={`${row}-${col}-a`}
-                    points={`${topLeft[0]},${topLeft[1]} ${topRight[0]},${topRight[1]} ${bottomLeft[0]},${bottomLeft[1]}`}
-                    fill={colors[Math.floor(Math.random() * colors.length)]}
-                    opacity={0.9}
-                    style={{
-                      animation: `triangleWiggle 8s ease-in-out infinite`,
-                      animationDelay: `${delay1}s`,
-                      transformOrigin: 'center',
-                    }}
-                  />
-                );
-                
-                // Second triangle (top-right, bottom-right, bottom-left)
-                triangles.push(
-                  <polygon
-                    key={`${row}-${col}-b`}
-                    points={`${topRight[0]},${topRight[1]} ${bottomRight[0]},${bottomRight[1]} ${bottomLeft[0]},${bottomLeft[1]}`}
-                    fill={colors[Math.floor(Math.random() * colors.length)]}
-                    opacity={0.9}
-                    style={{
-                      animation: `triangleWiggle 8s ease-in-out infinite`,
-                      animationDelay: `${delay2}s`,
-                      transformOrigin: 'center',
-                    }}
-                  />
-                );
-              }
-            }
-            
-            return triangles;
-          })()}
-        </svg>
-      </div>
-
-      {/* ---------------------------------------------------- Background animation (NB Logo) ---------------------------------------------------- */}
-      <div className="relative z-[3]">
-        <NBLogo scrollRange={1600} />
-      </div>
-
-      {/* ---------------------------------------------------- ABOUT ---------------------------------------------------- */}
-      <section id="about" className="flex flex-col items-center justify-center min-h-screen gap-10 text-center relative z-10 px-6 pt-8">
-
-        {/* Avatar */}
-        <Reveal direction="down">
-          <div className="relative group">
-            <div className="absolute inset-0 rounded-full bg-emerald-400 animate-pulse-ring" />
-            <div className="relative rounded-full border-[10px] border-emerald-400 shadow-2xl overflow-hidden w-[280px] h-[280px] bg-white">
-              <motion.div
-                initial={{ scale: 1.2 }}
-                animate={{ scale: 1.2 }}
-                whileHover={{ scale: 1.27, rotate: 2 }}
-                whileTap={{ scale: 1.0, rotate: -5 }}
-                transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                className="w-full h-full flex items-center justify-center"
-              >
-                <Image
-                  src="/Picture.png"
-                  alt="Nati Birhauz"
-                  width={280}
-                  height={280}
-                  className="animate-float cursor-pointer"
-                  priority
-                />
-              </motion.div>
-            </div>
-          </div>
-        </Reveal>
-
-        {/* Name */}
-        <Reveal direction="up" delay={150}>
-          <h1 className="text-8xl font-extrabold bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 bg-clip-text text-transparent leading-tight">
-            {t.hero.title}
-          </h1>
-        </Reveal>
-
-        {/* Subtitle */}
-        <Reveal direction="up" delay={300}>
-          <h2 className="text-4xl font-bold animate-color-cycle">
-            {t.hero.subtitle}
-          </h2>
-        </Reveal>
-
-        {/* Bio card — glassmorphism */}
-        <Reveal direction="up" delay={400} className="w-full max-w-4xl">
-          <motion.div
-            className="relative"
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ y: -4 }}
-          >
-            {/* shimmer border */}
-            <div
-              className="absolute -inset-[3px] rounded-3xl animate-shimmer-border pointer-events-none"
-              style={{ background: "linear-gradient(120deg, #6ee7b7, #7c3aed, #2dd4bf, #059669, #6ee7b7)" }}
-            />
-            <div
-              className="relative rounded-3xl px-16 py-14 shadow-2xl flex flex-col gap-6 text-center overflow-hidden"
-              style={{
-                background: "rgba(255,255,255,0.78)",
-                backdropFilter: "blur(24px)",
-                WebkitBackdropFilter: "blur(24px)",
-                border: "1.5px solid rgba(255,255,255,0.7)",
-                boxShadow: "0 40px 80px -20px rgba(5,150,105,0.18), 0 0 0 1px rgba(255,255,255,0.5), inset 0 1px 0 rgba(255,255,255,0.95)",
-              }}
-            >
-              <div className="absolute top-0 left-0 right-0 h-[3px] rounded-t-3xl bg-gradient-to-r from-emerald-400 via-violet-500 to-teal-400" />
-
-              <p className="animate-blur-up text-5xl font-black bg-gradient-to-r from-emerald-500 via-violet-500 to-teal-500 bg-clip-text text-transparent" style={{ animationDelay: "0.5s" }}>
-                {t.bio.greeting}
-              </p>
-
-              <div className="animate-blur-up h-px bg-gradient-to-r from-emerald-300 via-violet-300 to-transparent" style={{ animationDelay: "0.65s" }} />
-
-              <p className="animate-blur-up text-2xl text-gray-700 leading-relaxed font-medium" style={{ animationDelay: "0.75s" }}>
-                {t.bio.line1}
-              </p>
-              <p className="animate-blur-up text-2xl text-gray-700 leading-relaxed" style={{ animationDelay: "0.9s" }}>
-                {t.bio.line2a}{" "}
-                <span className="font-extrabold text-emerald-600">{t.bio.line2b}</span>{" "}
-                {t.bio.line2c}{" "}
-                <span className="font-extrabold text-violet-600">{t.bio.line2d}</span>.
-              </p>
-              <p className="animate-blur-up text-2xl text-gray-700 leading-relaxed" style={{ animationDelay: "1.05s" }}>
-                {t.bio.line3a}{" "}
-                <span className="font-extrabold text-teal-600">{t.bio.line3b}</span>.
-              </p>
-              <p className="animate-blur-up text-2xl text-gray-700 leading-relaxed" style={{ animationDelay: "1.2s" }}>
-                <span className="font-extrabold text-violet-600">{t.bio.line4a}</span>
-                {t.bio.line4b}
-              </p>
-            </div>
-          </motion.div>
-        </Reveal>
-
-      </section>
-
-      {/* ---------------------------------------------------- AI AGENT CHAT ---------------------------------------------------- */}
-      <section id="ai-agent" className="flex flex-col items-center gap-8 py-12 relative z-10 px-6">
-        <ChatAgent />
-      </section>
-
-      {/* ---------------------------------------------------- WHAT I DO (carousel + skill filter) ---------------------------------------------------- */}
-      <SkillSpotlight
-        onBadgeClick={handleBadgeClick}
-        activeFilter={activeFilter}
-        skillLabels={skillLabels}
+    <div className="relative min-h-screen w-full overflow-x-clip">
+      {/* 2D Low-Poly Interactive Canvas Engine */}
+      <LowPolyCanvas
+        mode={canvasMode}
+        density={canvasDensity}
+        effects={canvasEffects}
+        wireframeOnly={wireframeMode}
+        resetSignal={resetSignal}
+        onTelemetryUpdate={setCanvasTelemetry}
       />
 
-      {/* ---------------------------------------------------- PROJECTS ---------------------------------------------------- */}
-      <section id="projects" className="flex flex-col items-center gap-10 py-20 relative z-10 px-6">
+      {/* 3D Ambient Wireframe Particle Rain (Layered with 2D low-poly) */}
+      <ThreeBackground />
 
-        <Reveal direction="up">
-          <h2 className="text-7xl font-extrabold text-center bg-gradient-to-r from-emerald-600 via-violet-500 to-teal-500 bg-clip-text text-transparent">
-            {t.projects.heading}
-          </h2>
-        </Reveal>
+      {/* Floating Canvas AI Studio Control Dock */}
+      <CanvasAIDock
+        activeMode={canvasMode}
+        onModeChange={setCanvasMode}
+        density={canvasDensity}
+        onDensityChange={setCanvasDensity}
+        effects={canvasEffects}
+        onToggleEffect={handleToggleEffect}
+        wireframeMode={wireframeMode}
+        onToggleWireframe={() => setWireframeMode((prev) => !prev)}
+        onReset={handleCanvasReset}
+        telemetry={canvasTelemetry}
+      />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 w-full max-w-6xl">
-          {PROJECTS.map((project, idx) => {
-            const highlighted = isHighlighted(project.tags);
-            const dirs = ["left", "up", "right"] as const;
-            const delays = [0, 150, 300] as const;
-            return (
-              <Reveal key={project.key} direction={dirs[idx % 3]} delay={delays[idx % 3]}>
+      {/* CanvasUI Frame Layout with Guide Rails */}
+      <div className="relative mx-auto w-full max-w-6xl">
+        {/* Vertical Guide Rails */}
+        <div aria-hidden="true" className="landing-rail absolute inset-y-0 left-0 hidden md:block" />
+        <div aria-hidden="true" className="landing-rail absolute inset-y-0 right-0 hidden md:block" />
+
+        {/* ---------------------------------------------------- HERO & ABOUT ---------------------------------------------------- */}
+        <section
+          id="about"
+          className="relative z-10 flex min-h-screen flex-col items-center justify-center px-5 pt-28 pb-16 text-center sm:px-8 sm:pt-36"
+        >
+          {/* Avatar with Low-Poly Facet Halo */}
+          <Reveal direction="down" delay={100}>
+            <div className="relative group mb-8">
+              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-subtle" />
+              <div className="relative h-44 w-44 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/80 shadow-2xl overflow-hidden backdrop-blur-xl">
                 <motion.div
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className={`relative rounded-2xl flex flex-col gap-4 p-6 border-2 h-full overflow-hidden
-                    ${highlighted ? "border-emerald-400" : "border-white/60"}`}
-                  style={{
-                    background: "rgba(255,255,255,0.75)",
-                    backdropFilter: "blur(20px)",
-                    WebkitBackdropFilter: "blur(20px)",
-                    boxShadow: highlighted && activeFilter
-                      ? "0 24px 48px -8px rgba(5,150,105,0.20), inset 0 1px 0 rgba(255,255,255,0.9)"
-                      : "0 8px 32px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,0.85)",
-                  }}
+                  whileHover={{ scale: 1.08 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 18 }}
+                  className="w-full h-full flex items-center justify-center cursor-pointer"
                 >
-                  {highlighted && activeFilter && (
-                    <span className="absolute inset-0 rounded-2xl ring-2 ring-emerald-400 pointer-events-none" />
-                  )}
-
-                  {/* Colored top accent */}
-                  <div className={`absolute top-0 left-0 right-0 h-1.5 rounded-t-2xl bg-gradient-to-r ${project.accent}`} />
-
-                  <a href={project.link} target="_blank" rel="noopener noreferrer" className="block mt-1 rounded-xl overflow-hidden shadow-md">
-                    <div className="relative w-full h-48 sm:h-56 lg:h-48">
-                      <Image
-                        src={project.image}
-                        alt={t.projectList[project.key].title}
-                        fill
-                        className="rounded-xl object-cover"
-                      />
-                    </div>
-                  </a>
-
-                  <h3 dir="ltr" className={`text-2xl font-extrabold text-center bg-gradient-to-r ${project.accent} bg-clip-text text-transparent`}>
-                    {t.projectList[project.key].title}
-                  </h3>
-
-                  <p className="text-base text-gray-600 leading-relaxed">
-                    {t.projectList[project.key].description}
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    {project.tags.map(tag => {
-                      const active = activeFilter !== null && normalize(tag) === normalize(activeFilter);
-                      return (
-                        <span
-                          key={tag}
-                          className={`px-3 py-1 rounded-full text-xs font-bold transition-all duration-200
-                            ${active ? "bg-emerald-500 text-white ring-2 ring-emerald-300 scale-110" : "bg-emerald-50 text-emerald-700"}`}
-                        >
-                          {tag}
-                        </span>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex gap-3 mt-auto pt-2 justify-center flex-wrap">
-                    {!project.hideViewProject && (
-                      <a href={project.link} target="_blank" rel="noopener noreferrer"
-                        className={`px-5 py-2 rounded-full bg-gradient-to-r ${project.accent} text-white text-sm font-bold shadow hover:scale-105 transition-transform`}>
-                        {t.projects.viewProject}
-                      </a>
-                    )}
-                    {project.git && (
-                      <a href={project.git} target="_blank" rel="noopener noreferrer"
-                        className="px-5 py-2 rounded-full bg-gray-900 text-white text-sm font-bold shadow hover:scale-105 transition-transform">
-                        {t.projects.github}
-                      </a>
-                    )}
-                    {project.download && (
-                      <a href={project.download} target="_blank" rel="noopener noreferrer"
-                        className="px-5 py-2 rounded-full bg-gradient-to-r from-orange-500 to-red-500 text-white text-sm font-bold shadow hover:scale-105 transition-transform">
-                        {t.projects.play}
-                      </a>
-                    )}
-                  </div>
+                  <Image
+                    src="/Picture.png"
+                    alt="Netanel Birhauz"
+                    width={208}
+                    height={208}
+                    className="object-cover"
+                    priority
+                  />
                 </motion.div>
-              </Reveal>
-            );
-          })}
-        </div>
-      </section>
+              </div>
+            </div>
+          </Reveal>
 
-      {/* ---------------------------------------------------- CONTACT ---------------------------------------------------- */}
-      <section id="contact" className="flex flex-col items-center gap-8 py-20 relative z-10 px-6 text-center">
+          {/* Headline */}
+          <Reveal direction="up" delay={200}>
+            <h1 className="text-[clamp(2.5rem,6vw,4.75rem)] font-extrabold tracking-tighter leading-[1.05] text-white">
+              {t.hero.title}
+            </h1>
+          </Reveal>
 
-        <Reveal direction="up">
-          <h2 className="text-6xl font-extrabold text-gray-800">{t.contact.heading}</h2>
-        </Reveal>
+          {/* Subtitle */}
+          <Reveal direction="up" delay={300}>
+            <p className="mt-4 font-mono text-base sm:text-lg text-emerald-400 tracking-tight">
+              {t.hero.subtitle}
+            </p>
+          </Reveal>
 
-        <Reveal direction="up" delay={200}>
-          <div className="flex gap-5 flex-wrap justify-center">
-            {[
-              { href: "https://github.com/natibirhauz",                              label: t.nav.github,   cls: "from-gray-800 to-emerald-700" },
-              { href: "https://www.linkedin.com/in/nati-birhauz-296724159/",         label: t.nav.linkedin, cls: "from-blue-600 to-teal-500"    },
-              { href: "mailto:nati4455@gmail.com",                                   label: t.contact.email,cls: "from-violet-500 to-emerald-500" },
-            ].map(({ href, label, cls }) => (
-              <motion.a
-                key={href}
-                href={href}
-                target={href.startsWith("mailto") ? undefined : "_blank"}
-                rel={href.startsWith("mailto") ? undefined : "noopener noreferrer"}
-                whileHover={{ y: -4, scale: 1.06, boxShadow: "0 16px 40px rgba(0,0,0,0.18)" }}
-                whileTap={{ scale: 0.96 }}
-                transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                className={`px-8 py-3 rounded-full bg-gradient-to-r ${cls} text-white text-lg font-bold shadow-lg`}
+          {/* Action Buttons */}
+          <Reveal direction="up" delay={400}>
+            <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
+              <a
+                href="#projects"
+                className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold tracking-tight text-black transition-all duration-200 hover:bg-zinc-200 active:scale-95 shadow-lg shadow-white/10"
               >
-                {label}
-              </motion.a>
-            ))}
+                <span>{t.nav.projects}</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.25"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+
+              <a
+                href="#ai-agent"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/60 px-6 text-sm font-medium text-zinc-200 backdrop-blur-lg transition-all duration-200 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 active:scale-95"
+              >
+                <span>Canvas AI Copilot</span>
+                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              </a>
+            </div>
+          </Reveal>
+
+          {/* Bio Glass Card — Centered */}
+          <Reveal direction="up" delay={450} className="w-full max-w-3xl mt-14">
+            <div className="relative rounded-2xl border border-white/10 bg-zinc-950/70 p-8 sm:p-10 backdrop-blur-2xl text-center shadow-2xl">
+              <span className="canvas-crosshair -top-[6px] -left-[6px]" />
+              <span className="canvas-crosshair -top-[6px] -right-[6px]" />
+              <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
+              <span className="canvas-crosshair -bottom-[6px] -right-[6px]" />
+
+              <div className="font-mono text-xs tracking-widest text-zinc-500 uppercase mb-3 text-center">
+                {t.bio.greeting}
+              </div>
+
+              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug text-center">
+                {t.bio.line1}
+              </h2>
+
+              <div className="my-4 h-px w-3/4 mx-auto bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent" />
+
+              <div className="space-y-3 text-sm sm:text-base text-zinc-300 leading-relaxed font-normal text-center max-w-2xl mx-auto">
+                <p>
+                  {t.bio.line2a}{" "}
+                  <span className="font-semibold text-emerald-400">{t.bio.line2b}</span>{" "}
+                  {t.bio.line2c}{" "}
+                  <span className="font-semibold text-teal-300">{t.bio.line2d}</span>.
+                </p>
+                <p>
+                  {t.bio.line3a}{" "}
+                  <span className="font-semibold text-zinc-100">{t.bio.line3b}</span>.{" "}
+                  <span className="font-semibold text-emerald-400">{t.bio.line4a}</span>{" "}
+                  {t.bio.line4b}
+                </p>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        {/* ---------------------------------------------------- AI AGENT CHAT ---------------------------------------------------- */}
+        <section id="ai-agent" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8">
+          <span className="canvas-crosshair -top-[6px] left-0" />
+          <span className="canvas-crosshair -top-[6px] right-0" />
+
+          <div className="mb-10 text-center">
+            <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+              Neural Assistant • RAG Interface
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
+              Nati-Bot AI Copilot
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-lg mx-auto">
+              Inspect technical achievements, experience, and system architecture through an interactive streaming AI agent.
+            </p>
           </div>
-        </Reveal>
-      </section>
 
-      {/* Performance Metrics */}
-      <PerformanceMetrics />
+          <ChatAgent />
+        </section>
 
+        {/* ---------------------------------------------------- SKILLS SPOTLIGHT ---------------------------------------------------- */}
+        <SkillSpotlight
+          onBadgeClick={handleBadgeClick}
+          activeFilter={activeFilter}
+          skillLabels={skillLabels}
+        />
+
+        {/* ---------------------------------------------------- PROJECTS (CanvasUI Component Gallery) ---------------------------------------------------- */}
+        <section id="projects" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8">
+          <span className="canvas-crosshair -top-[6px] left-0" />
+          <span className="canvas-crosshair -top-[6px] right-0" />
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+            <div>
+              <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+                Engineered Solutions • Production Ready
+              </p>
+              <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
+                {t.projects.heading}
+              </h2>
+            </div>
+            {activeFilter && (
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs text-zinc-400">Filtering:</span>
+                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs text-emerald-300">
+                  {activeFilter}
+                </span>
+                <button
+                  onClick={() => setActiveFilter(null)}
+                  className="text-xs text-zinc-500 hover:text-white underline underline-offset-2"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {PROJECTS.map((project, idx) => {
+              const highlighted = isHighlighted(project.tags);
+              const delays = [0, 100, 200, 300] as const;
+
+              return (
+                <Reveal key={project.key} direction="up" delay={delays[idx % 4]}>
+                  <motion.div
+                    whileHover={{ y: -5 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 22 }}
+                    className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-2xl transition-all duration-300 h-full ${
+                      highlighted
+                        ? "border-white/15 bg-zinc-950/75 hover:border-emerald-500/50 hover:bg-zinc-950/90"
+                        : "border-white/5 bg-zinc-950/40 opacity-50"
+                    }`}
+                    style={{
+                      boxShadow: highlighted
+                        ? `0 20px 45px -10px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08)`
+                        : "none",
+                    }}
+                  >
+                    {/* Corner accents */}
+                    <span className="canvas-crosshair -top-[6px] -left-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <span className="canvas-crosshair -top-[6px] -right-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                    <div>
+                      {/* Top Bar: Index & Status */}
+                      <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+                        <span className="font-mono text-xs font-semibold text-emerald-400">
+                          {project.index} // REGISTRY
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                            Verified
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Image Preview */}
+                      <a
+                        href={project.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block overflow-hidden rounded-xl border border-white/10 bg-zinc-900/60 transition-transform duration-300 group-hover:scale-[1.01]"
+                      >
+                        <div className="relative aspect-[16/9] w-full">
+                          <Image
+                            src={project.image}
+                            alt={t.projectList[project.key].title}
+                            fill
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-30 transition-opacity" />
+                        </div>
+                      </a>
+
+                      {/* Title & Description */}
+                      <div className="mt-4">
+                        <h3 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                          <span>{t.projectList[project.key].title}</span>
+                        </h3>
+                        <p className="mt-2 text-sm text-zinc-400 leading-relaxed font-normal">
+                          {t.projectList[project.key].description}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Footer: Tags & Links */}
+                    <div className="mt-6 pt-4 border-t border-white/10 flex flex-col gap-4">
+                      {/* Tech Tag Pills */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {project.tags.map((tag) => {
+                          const active = activeFilter !== null && normalize(tag) === normalize(activeFilter);
+                          return (
+                            <button
+                              key={tag}
+                              onClick={() => handleBadgeClick(tag)}
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition-all ${
+                                active
+                                  ? "border border-emerald-400 bg-emerald-500 text-black font-semibold"
+                                  : "border border-white/10 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                              }`}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Action CTA Buttons */}
+                      <div className="flex items-center gap-2 pt-1">
+                        {!project.hideViewProject && (
+                          <a
+                            href={project.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-black transition-all hover:bg-zinc-200 active:scale-95"
+                          >
+                            <span>{t.projects.viewProject}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M5 12h14" />
+                              <path d="m12 5 7 7-7 7" />
+                            </svg>
+                          </a>
+                        )}
+                        {project.git && (
+                          <a
+                            href={project.git}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-300 transition-all hover:border-white/25 hover:bg-white/[0.08] hover:text-white active:scale-95"
+                          >
+                            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3 w-3 fill-current">
+                              <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+                            </svg>
+                            <span>Code</span>
+                          </a>
+                        )}
+                        {project.download && (
+                          <a
+                            href={project.download}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 transition-all hover:bg-amber-500/20 active:scale-95"
+                          >
+                            <span>{t.projects.play}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <polygon points="5 3 19 12 5 21 5 3" />
+                            </svg>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                </Reveal>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------- CONTACT ---------------------------------------------------- */}
+        <section id="contact" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8 text-center">
+          <span className="canvas-crosshair -top-[6px] left-0" />
+          <span className="canvas-crosshair -top-[6px] right-0" />
+
+          <Reveal direction="up">
+            <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+              Communication & Collaboration
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
+              {t.contact.heading}
+            </h2>
+          </Reveal>
+
+          <Reveal direction="up" delay={200}>
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              {[
+                {
+                  href: "https://github.com/natibirhauz",
+                  label: t.nav.github,
+                  sub: "@natibirhauz",
+                  icon: (
+                    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 fill-current">
+                      <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+                    </svg>
+                  ),
+                },
+                {
+                  href: "https://www.linkedin.com/in/nati-birhauz-296724159/",
+                  label: t.nav.linkedin,
+                  sub: "Netanel Birhauz",
+                  icon: (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+                      <rect width="4" height="12" x="2" y="9" />
+                      <circle cx="4" cy="4" r="2" />
+                    </svg>
+                  ),
+                },
+                {
+                  href: "mailto:nati4455@gmail.com",
+                  label: t.contact.email,
+                  sub: "nati4455@gmail.com",
+                  icon: (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect width="20" height="16" x="2" y="4" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                  ),
+                },
+              ].map(({ href, label, sub, icon }) => (
+                <motion.a
+                  key={href}
+                  href={href}
+                  target={href.startsWith("mailto") ? undefined : "_blank"}
+                  rel={href.startsWith("mailto") ? undefined : "noopener noreferrer"}
+                  whileHover={{ y: -4, scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-zinc-950/70 px-5 py-3.5 backdrop-blur-xl transition-all hover:border-emerald-500/40 hover:bg-emerald-500/10 text-left"
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
+                    {icon}
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-white">{label}</div>
+                    <div className="font-mono text-xs text-zinc-400">{sub}</div>
+                  </div>
+                </motion.a>
+              ))}
+            </div>
+          </Reveal>
+        </section>
+
+        {/* Performance Metrics Badge on Bottom Left */}
+        <PerformanceMetrics />
+      </div>
     </div>
   );
 }

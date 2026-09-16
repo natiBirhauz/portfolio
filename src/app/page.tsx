@@ -236,7 +236,7 @@ export default function Home() {
                 href="#ai-agent"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/60 px-6 text-sm font-medium text-zinc-200 backdrop-blur-lg transition-all duration-200 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 active:scale-95"
               >
-                <span>Canvas AI Copilot</span>
+                <span>NATI-BOT</span>
                 <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </a>
             </div>
@@ -288,7 +288,7 @@ export default function Home() {
               Neural Assistant • RAG Interface
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
-              Nati-Bot AI Copilot
+              NATI-BOT
             </h2>
             <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-lg mx-auto">
               Inspect technical achievements, experience, and system architecture through an interactive streaming AI agent.

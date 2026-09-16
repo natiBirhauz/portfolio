@@ -71,7 +71,7 @@ export default function CanvasAIDock({
   ];
 
   return (
-    <div className={`fixed bottom-5 ${isHe ? "left-5" : "right-5"} z-40 flex flex-col ${isHe ? "items-start" : "items-end"}`} dir={isHe ? "rtl" : "ltr"}>
+    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end" dir={isHe ? "rtl" : "ltr"}>
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -92,7 +92,7 @@ export default function CanvasAIDock({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
                 <span className="font-mono text-xs font-semibold uppercase tracking-widest text-zinc-300">
-                  {isHe ? "סטודיו Canvas AI" : "Canvas AI Studio"}
+                  {isHe ? "שינוי רקע" : "Change Background"}
                 </span>
               </div>
               <button
@@ -247,7 +247,7 @@ export default function CanvasAIDock({
       >
         <span className="flex h-2 w-2 rounded-full bg-emerald-400"></span>
         <span className="font-mono text-xs font-medium tracking-tight">
-          {isHe ? "סטודיו Canvas" : "Canvas AI"}
+          {isHe ? "שינוי רקע" : "Change Background"}
         </span>
         <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-400 group-hover:text-emerald-300">
           {presets.find((p) => p.id === activeMode)?.[isHe ? "labelHe" : "labelEn"] || activeMode.toUpperCase()}

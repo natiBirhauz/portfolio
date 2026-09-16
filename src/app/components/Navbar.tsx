@@ -25,6 +25,26 @@ export default function Navbar() {
     { href: "#contact", label: t.nav.contact },
   ];
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string, isMobile = false) => {
+    e.preventDefault();
+    if (isMobile) {
+      setMobileMenuOpen(false);
+    }
+    const targetId = href.replace("#", "");
+    const targetEl = document.getElementById(targetId);
+    if (targetEl) {
+      if (isMobile) {
+        setTimeout(() => {
+          targetEl.scrollIntoView({ behavior: "smooth" });
+        }, 60);
+      } else {
+        targetEl.scrollIntoView({ behavior: "smooth" });
+      }
+    } else {
+      window.location.hash = href;
+    }
+  };
+
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
@@ -60,7 +80,8 @@ export default function Navbar() {
             <li key={href}>
               <a
                 href={href}
-                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors duration-150 hover:bg-white/10 hover:text-white"
+                onClick={(e) => handleNavClick(e, href, false)}
+                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors duration-150 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 {label}
               </a>
@@ -149,8 +170,8 @@ export default function Navbar() {
                 <li key={href}>
                   <a
                     href={href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+                    onClick={(e) => handleNavClick(e, href, true)}
+                    className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 touch-manipulation cursor-pointer select-none active:bg-white/10 active:text-white md:hover:bg-white/10 md:hover:text-white"
                   >
                     {label}
                   </a>

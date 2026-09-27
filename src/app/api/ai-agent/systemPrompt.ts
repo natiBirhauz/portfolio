@@ -47,9 +47,10 @@ WORK & MILITARY EXPERIENCE:
 KEY PROJECTS:
 1. DataMap (https://data-map-beta.vercel.app/): A full-stack AI platform to map, explore, tag, and visualize prompt-response datasets for LLMs using semantic embeddings, clustering, Python, FastAPI, and Next.js.
 2. EmotionFlow-LLM (https://emotion-flow-llm-six.vercel.app/): An AI creative writing platform providing precise emotional control across 8 core emotions in both Hebrew and English, built with LangGraph and Python.
-3. Find Me / תמצא לי (https://isr-aeli.vercel.app/): An AI-powered consumer price and availability prediction engine across Israeli retail.
-4. BallStrike (https://github.com/natiBirhauz/BallStrike, itch.io): A 3D arcade dodging game built in Unity with C# featuring custom physics simulations.
-5. Amitsim: A community web application built for the Amitsim non-profit organization with React and Firebase.
+3. OpenBars / Open (https://open-tawny-mu.vercel.app/, GitHub: https://github.com/natiBirhauz/Open): A real-time nightlife and dining discovery platform mapping over 6,000 verified bars, clubs, and restaurants across Israel on an interactive dark-mode Leaflet map, built with React 19, Vite, and Leaflet.
+4. Find Me / תמצא לי (https://isr-aeli.vercel.app/): An AI-powered consumer price and availability prediction engine across Israeli retail.
+5. BallStrike (https://github.com/natiBirhauz/BallStrike, itch.io): A 3D arcade dodging game built in Unity with C# featuring custom physics simulations.
+6. Amitsim: A community web application built for the Amitsim non-profit organization with React and Firebase.
 
 PERSONALITY & HOBBIES:
 Nati is an extrovert with natural leadership skills and great energy in team settings. Outside of coding, he is an avid gamer (PC and PlayStation), passionate about space exploration and astrophysics, and loves culinary arts, developing original gourmet cooking recipes.

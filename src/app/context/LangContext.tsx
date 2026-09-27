@@ -43,6 +43,10 @@ const en = {
       title: "BallStrike",
       description: "A fast-paced 3D arcade dodging game built with Unity as part of the Master's degree in Computer Science at Azrieli College of Engineering.",
     },
+    {
+      title: "OpenBars",
+      description: "A real-time nightlife and dining discovery platform mapping over 6,000 verified bars, clubs, pubs, and restaurants across Israel on an interactive dark-mode Leaflet map. Features live crowdedness metrics, distance filters, and detailed venue information.",
+    },
   ],
   contact: { heading: "Where to find me", email: "Email me" },
   skills: { heading: "Skills", tools: "Tools I Use", languages: "Languages" },
@@ -86,6 +90,10 @@ const he: Translations = {
     {
       title: "BallStrike",
       description: "משחק ארקייד תלת-ממדי מהיר שנבנה עם Unity כחלק מהתואר השני במדעי המחשב במכללת עזריאלי להנדסה.",
+    },
+    {
+      title: "OpenBars",
+      description: "פלטפורמת זמן-אמת לאיתור מעל 6,000 ברים, מועדונים ומסעדות בישראל. כוללת מפה אינטראקטיבית חשוכה (Dark Mode) מבוססת Leaflet, מדדי עומס חיים בזמן אמת, סינון מרחק מדויק (עד 40 ק\"מ), שעות פתיחה ודירוגים.",
     },
   ],
   contact: { heading: "איפה למצוא אותי", email: "שלח לי מייל" },

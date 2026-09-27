@@ -73,6 +73,12 @@ export const AGENT_DOCS: AgentDoc[] = [
     textHe: 'תמצא לי הוא מנוע חיפוש וחיזוי מבוסס בינה מלאכותית לזיהוי זמינות ומחירים של מוצרים בישראל. בול סטרייק (BallStrike) הוא משחק ארקייד תלת-ממדי מהיר שנבנה במנוע Unity עם C# כחלק מלימודי התואר.'
   },
   {
+    id: 'openbars',
+    title: 'Project OpenBars (Open)',
+    textEn: 'OpenBars (Project Open, GitHub: https://github.com/natiBirhauz/Open, Live: https://open-tawny-mu.vercel.app) is a real-time nightlife and dining discovery platform mapping over 6,000 verified venues across Israel. Built with React 19, Leaflet, Vite, and JavaScript, it features an interactive dark-mode map, live crowd metrics, and 0-40km distance radius filtering.',
+    textHe: 'פרויקט OpenBars (פרויקט Open, קוד ב-GitHub ב-https://github.com/natiBirhauz/Open, אתר חי ב-https://open-tawny-mu.vercel.app) הוא פלטפורמת זמן-אמת לגילוי מעל 6,000 מקומות בילוי, ברים, מועדונים ומסעדות בישראל. הפרויקט נבנה עם React 19, Leaflet, Vite, ו-JavaScript, וכולל מפה חשוכה אינטראקטיבית, מדדי עומס חיים וסינון מרחק מדויק.'
+  },
+  {
     id: 'personality',
     title: 'Personality and Hobbies',
     textEn: 'Nati is an extrovert with natural leadership skills and great energy in team environments. He is an avid gamer on PC and PlayStation, loves space exploration and astrophysics, and enjoys culinary arts, creating his own original gourmet cooking recipes.',

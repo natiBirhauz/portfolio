@@ -68,6 +68,19 @@ const PROJECTS = [
     accent: "from-amber-500 to-red-500",
     glowColor: "rgba(245, 158, 11, 0.25)",
   },
+  {
+    key: 4,
+    index: "05",
+    title: "OpenBars",
+    image: "/openbars.png",
+    link: "https://open-tawny-mu.vercel.app",
+    git: "https://github.com/natiBirhauz/Open",
+    tags: ["JavaScript", "HTML", "CSS", "Git", "Vercel", "Programmer"],
+    download: null,
+    hideViewProject: false,
+    accent: "from-violet-500 to-cyan-500",
+    glowColor: "rgba(139, 92, 246, 0.25)",
+  },
 ] as const;
 
 const normalize = (s: string) => s.toLowerCase().trim();

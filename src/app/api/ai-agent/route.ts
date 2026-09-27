@@ -176,6 +176,18 @@ Users calibrate 8 core emotional dimensions (Joy, Trust, Fear, Surprise, Sadness
     return `BallStrike is a fast-paced 3D arcade dodging game developed in Unity with C++. It features real-time physics simulations, particle shaders, and progressive mechanics. It is available to play on itch.io and inspect on GitHub.`;
   }
 
+  // 7b. Open / OpenBars
+  if (q.includes('openbars') || q.includes('open bars') || q.includes('אופן ברס') || q.includes('אופן') || (q.includes('open') && (q.includes('bar') || q.includes('project') || q.includes('פרויקט') || q.includes('מפה')))) {
+    if (isHebrew) {
+      return `OpenBars (פרויקט Open) היא פלטפורמת זמן-אמת שנתי פיתח לגילוי מעל 6,000 מקומות בילוי, ברים, מועדונים ומסעדות בישראל.
+
+המערכת מציגה מפה אינטראקטיבית חשוכה (Dark Mode) המבוססת על Leaflet, עם מדדי עומס חיים (Live Crowdedness), סליידר סינון מרחק מדויק (0-40 ק"מ), חיפוש ערים וכתובות, שעות פתיחה ודירוגים אמיתיים. הפרויקט נבנה ב-React 19, Vite, Leaflet ו-JavaScript, וזמין לצפייה ב-GitHub (https://github.com/natiBirhauz/Open) ובלייב ב-https://open-tawny-mu.vercel.app.`;
+    }
+    return `OpenBars (Project Open) is a real-time nightlife and dining discovery platform engineered by Netanel.
+
+It maps over 6,000 verified bars, clubs, pubs, and restaurants across Israel on an interactive dark-mode Leaflet map. It features real-time crowdedness metrics, precision distance filtering (0-40 km), operating hours, rating filters, and search capabilities. Built with React 19, Vite, Leaflet, and JavaScript. Live at https://open-tawny-mu.vercel.app and on GitHub at https://github.com/natiBirhauz/Open.`;
+  }
+
   // 8. RAG explanation
   if (isRAG) {
     if (isHebrew) {
@@ -195,6 +207,7 @@ First, your question is converted into an embedding to retrieve the most relevan
 
 DataMap: מערכת Full-Stack לחקירה, מיפוי ויזואלי ותיוג של מאגרי נתונים למודלי שפה בעזרת embeddings, קלאסטרינג ו-RAG.
 EmotionFlow-LLM: פלטפורמת כתיבה מבוססת סוכני LangGraph המאפשרת שליטה מדויקת ברגשות של הטקסט שנוצר, בעברית ובאנגלית.
+OpenBars: פלטפורמת זמן-אמת לאיתור מעל 6,000 ברים ומועדונים בישראל עם מפה אינטראקטיבית חשוכה, מדדי עומס וחיפוש.
 תמצא לי: מנוע חיזוי מחירים וזמינות מוצרים מבוסס AI בישראל.
 BallStrike: משחק פעולה תלת-ממדי שפותח במנוע Unity ב-C++ עם פיזיקה מותאמת.
 Amitsim: אפליקציית Web שנבנתה עבור עמותה קהילתית עם React ו-Firebase.
@@ -205,6 +218,7 @@ Amitsim: אפליקציית Web שנבנתה עבור עמותה קהילתית 
 
 DataMap: A full-stack platform to map, explore, and cluster prompt-response datasets for LLMs using semantic embeddings.
 EmotionFlow-LLM: An agentic writing tool built with LangGraph that controls emotional coloring across 8 core emotions in Hebrew and English.
+OpenBars: A real-time nightlife & dining discovery platform mapping over 6,000 venues across Israel with interactive Leaflet map and live crowd metrics.
 Find Me (תמצא לי): An AI predictive retail search engine for Israeli consumer goods.
 BallStrike: A fast-paced 3D arcade physics game built in Unity.
 Amitsim: A community engagement web platform built with React and Firebase.

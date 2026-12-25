@@ -27,8 +27,8 @@ export interface PaletteThemeSpec {
 export const PALETTE_THEMES: Record<CanvasPalette, PaletteThemeSpec> = {
   emerald: {
     id: "emerald",
-    labelEn: "Emerald",
-    labelHe: "אזמרגד",
+    labelEn: "Green",
+    labelHe: "ירוק",
     hueBase: 156,
     hueSpread: 26,
     satBase: 26,
@@ -44,24 +44,24 @@ export const PALETTE_THEMES: Record<CanvasPalette, PaletteThemeSpec> = {
   },
   cyan: {
     id: "cyan",
-    labelEn: "Cyan",
-    labelHe: "ציאן",
-    hueBase: 192,
+    labelEn: "Blue",
+    labelHe: "כחול",
+    hueBase: 196,
     hueSpread: 28,
     satBase: 32,
     satLightBoost: 50,
-    strokeRgb: [6, 182, 212],
+    strokeRgb: [14, 165, 233],
     altRgb: [96, 165, 250],
-    glowRgb: [34, 211, 238],
-    accentHex: "#06b6d4",
+    glowRgb: [56, 189, 248],
+    accentHex: "#0ea5e9",
     accent2Hex: "#3b82f6",
-    accentLightHex: "#67e8f9",
-    swatchClass: "from-cyan-400 to-blue-500",
-    ringClass: "ring-cyan-400/60",
+    accentLightHex: "#7dd3fc",
+    swatchClass: "from-sky-400 to-blue-500",
+    ringClass: "ring-sky-400/60",
   },
   violet: {
     id: "violet",
-    labelEn: "Violet",
+    labelEn: "Purple",
     labelHe: "סגול",
     hueBase: 266,
     hueSpread: 38,
@@ -95,25 +95,25 @@ export const PALETTE_THEMES: Record<CanvasPalette, PaletteThemeSpec> = {
   },
   aurora: {
     id: "aurora",
-    labelEn: "Aurora",
-    labelHe: "אורורה",
+    labelEn: "Colorful",
+    labelHe: "צבעוני",
     hueBase: 162,
-    hueSpread: 110,
-    satBase: 32,
-    satLightBoost: 48,
+    hueSpread: 115,
+    satBase: 34,
+    satLightBoost: 50,
     strokeRgb: [20, 184, 166],
     altRgb: [168, 85, 247],
     glowRgb: [45, 212, 191],
     accentHex: "#14b8a6",
     accent2Hex: "#a855f7",
     accentLightHex: "#5eead4",
-    swatchClass: "from-emerald-400 via-cyan-400 to-violet-500",
+    swatchClass: "from-emerald-400 via-sky-400 to-violet-500",
     ringClass: "ring-teal-400/60",
   },
   mono: {
     id: "mono",
-    labelEn: "Mono",
-    labelHe: "מונוכרום",
+    labelEn: "Silver",
+    labelHe: "לבן-אפור",
     hueBase: 215,
     hueSpread: 10,
     satBase: 6,
@@ -124,7 +124,7 @@ export const PALETTE_THEMES: Record<CanvasPalette, PaletteThemeSpec> = {
     accentHex: "#e4e4e7",
     accent2Hex: "#a1a1aa",
     accentLightHex: "#f4f4f5",
-    swatchClass: "from-zinc-200 to-zinc-500",
+    swatchClass: "from-zinc-100 to-zinc-500",
     ringClass: "ring-zinc-300/60",
   },
 };
@@ -138,9 +138,6 @@ export const PALETTE_LIST: PaletteThemeSpec[] = [
   PALETTE_THEMES.mono,
 ];
 
-export const DYNAMIC_FLOW_ORDER: CanvasPalette[] = ["emerald", "cyan", "violet", "amber"];
-
-/** Convert HSL (0..360, 0..100, 0..100) to [r, g, b] (0..255). */
 export function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const sn = s / 100;
   const ln = l / 100;
@@ -172,7 +169,6 @@ export function applySiteAccent(
   const root = document.documentElement;
   const [r, g, b] = rgb;
   const [r2, g2, b2] = rgb2;
-  // Compute a lighter legible tint for text highlights
   const lr = Math.min(255, Math.round(r + (255 - r) * 0.42));
   const lg = Math.min(255, Math.round(g + (255 - g) * 0.42));
   const lb = Math.min(255, Math.round(b + (255 - b) * 0.42));

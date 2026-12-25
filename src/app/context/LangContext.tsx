@@ -19,6 +19,13 @@ const he = {
   hero: {
     title: "נתנאל בירהאוז",
     subtitle: "מהנדס AI ומפתח Full-Stack",
+    avatarQuips: [
+      "היי! נעים להכיר 👋",
+      "כותב קוד מגיל 15 ⚡",
+      "נסה ללחוץ פעמיים על הרקע 😉",
+      "חפש את היהלום הצבעוני הנופל 💎",
+      "מצאת Easter Egg! בוא נחליף צבע 🎉",
+    ],
   },
   bio: {
     greeting: "היי, אני נתי 👋",
@@ -45,12 +52,6 @@ const he = {
       "משלב מחקר מעמיק בבינה מלאכותית עם יכולת להרים מוצרי Full-Stack מהירים, יציבים ונקיים.",
     prev: "הקודם",
     next: "הבא",
-    filterHint: "לחץ על כל טכנולוגיה כדי לסנן פרויקטים מתאימים",
-    tabs: {
-      ai: "AI ו-Machine Learning",
-      fullstack: "Full-Stack וענן",
-      core: "שפות ותשתיות רשת",
-    },
     items: [
       {
         title: "סוכני AI ומודלי שפה",
@@ -78,8 +79,6 @@ const he = {
     github: "GitHub",
     play: "שחק ב-itch.io",
     verified: "לייב",
-    filtering: "מסונן לפי:",
-    clear: "הצג הכל",
     categories: {
       all: "הכל",
       ai: "AI ו-LLM",
@@ -123,6 +122,8 @@ const he = {
     eyebrow: "בוא נדבר",
     heading: "איפה למצוא אותי",
     email: "שלח לי מייל",
+    copyEmail: "העתק מייל",
+    copied: "✓ הועתק!",
   },
   footer: {
     builtWith: "נבנה עם Next.js, TypeScript ומנוע Low-Poly מותאם אישית",
@@ -143,6 +144,13 @@ const en: Translations = {
   hero: {
     title: "Netanel Birhauz",
     subtitle: "AI Software Engineer & Full-Stack Builder",
+    avatarQuips: [
+      "Hey! Nice to meet you 👋",
+      "Coding since age 15 ⚡",
+      "Try double-clicking the background 😉",
+      "Spot & click the rare rainbow crystal 💎",
+      "Easter Egg unlocked! Switching palette 🎉",
+    ],
   },
   bio: {
     greeting: "Hi, I'm Nati 👋",
@@ -169,12 +177,6 @@ const en: Translations = {
       "Bridging deep AI research with fast, clean, production-grade Full-Stack delivery.",
     prev: "Previous",
     next: "Next",
-    filterHint: "Click any skill badge to filter matching projects",
-    tabs: {
-      ai: "AI & Machine Learning",
-      fullstack: "Full-Stack & Cloud",
-      core: "Languages & Networks",
-    },
     items: [
       {
         title: "AI Agents & Language Models",
@@ -202,8 +204,6 @@ const en: Translations = {
     github: "GitHub",
     play: "Play on itch.io",
     verified: "Live",
-    filtering: "Filtered by:",
-    clear: "Show all",
     categories: {
       all: "All",
       ai: "AI & LLM",
@@ -247,6 +247,8 @@ const en: Translations = {
     eyebrow: "Let's Connect",
     heading: "Where to find me",
     email: "Email me",
+    copyEmail: "Copy email",
+    copied: "✓ Copied!",
   },
   footer: {
     builtWith: "Built with Next.js, TypeScript & Custom Low-Poly Engine",
@@ -276,7 +278,6 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Keep <html lang & dir> synced whenever user toggles language
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "he" ? "rtl" : "ltr";

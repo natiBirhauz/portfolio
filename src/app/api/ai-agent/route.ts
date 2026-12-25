@@ -130,8 +130,8 @@ function generateLocalAnswer(
     )
   ) {
     return isHebrew
-      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס מהיר שנתי פיתח בהתאמה אישית בלי WebGL כבד — כולל 6 סגנונות שונים לגמרי (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה וספירלה), 6 סטים של צבעים + מעבר צבעים דינאמי המסונכרן לכל האתר, צורות תלת-ממד נופלות בשליטה מלאה (כמות/גודל/צורה/מילוי) ואפקטי קליק — וכמובן אותי, NATI-BOT, בסטרימינג על Edge עם RAG.`
-      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background is powered by a custom high-FPS canvas engine (zero heavy WebGL) with 6 distinct visual worlds (Low-Poly, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, and Spiral Vortex), 6 color palettes + full-site Dynamic Color Flow, customizable falling 3D shapes, interactive click bursts, and me (NATI-BOT) streaming on Edge with RAG.`;
+      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס חכם עם התאמת ביצועים אוטומטית — כולל 6 סגנונות שונים לגמרי (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה וספירלה), 6 צבעים + מעבר צבעים חי המסונכרן לכל האתר, צורות 3D מעורבבות עם יהלומים צבעוניים נדירים (Easter Eggs) ואפקטי קליק — וכמובן אותי, NATI-BOT, בסטרימינג על Edge עם RAG.`
+      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background uses a custom auto-scaling high-FPS canvas engine with 6 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, and Spiral Vortex), 6 palettes + full-site live Color Flow, mixed falling 3D shapes with rare rainbow Easter-egg crystals, interactive click & avatar bursts, and me (NATI-BOT) streaming on Edge with RAG.`;
   }
 
   // 4. DataMap + RAG

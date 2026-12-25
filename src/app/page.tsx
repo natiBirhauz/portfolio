@@ -1,25 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import Reveal from "./components/Reveal";
 import SkillSpotlight from "./components/SkillSpotlight";
 import LowPolyCanvas, {
   CanvasAIMode,
-  CanvasDensity,
   CanvasEffects,
   CanvasPalette,
-  ClickFxMode,
-  DEFAULT_RAIN_CONFIG,
-  RainConfig,
 } from "./components/LowPolyCanvas";
 import CanvasAIDock from "./components/CanvasAIDock";
-import { applyPaletteTheme } from "./lib/themePalettes";
+import { PALETTE_LIST, applyPaletteTheme } from "./lib/themePalettes";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
-const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v2";
+const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v3";
 
 type ProjectCategory = "all" | "ai" | "web" | "games";
 
@@ -31,7 +27,7 @@ const PROJECTS = [
     image: "/datamap.png",
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
-    tags: ["Python", "FastAPI", "Next.js", "TensorFlow", "LangGraph", "RAG", "Vercel", "AI/ML Engineer"],
+    tags: ["Python", "FastAPI", "Next.js", "TensorFlow", "LangGraph", "RAG"],
     download: null,
     hideViewProject: false,
   },
@@ -42,7 +38,7 @@ const PROJECTS = [
     image: "/emotionflow.png",
     link: "https://emotion-flow-llm-six.vercel.app/",
     git: "https://github.com/natiBirhauz/EmotionFlow-LLM",
-    tags: ["Python", "JavaScript", "LangGraph", "LLMs", "Vercel", "AI/ML Engineer"],
+    tags: ["Python", "LangGraph", "LLMs", "JavaScript", "Vercel"],
     download: null,
     hideViewProject: false,
   },
@@ -53,7 +49,7 @@ const PROJECTS = [
     image: "/tmtza.png",
     link: "https://isr-aeli.vercel.app/",
     git: null,
-    tags: ["Python", "PyTorch", "AI Search", "LangGraph", "Vercel"],
+    tags: ["Python", "PyTorch", "LangGraph", "AI Search", "Vercel"],
     download: null,
     hideViewProject: false,
   },
@@ -64,7 +60,7 @@ const PROJECTS = [
     image: "/ballstrike.png",
     link: "https://natibirhauz.itch.io/ball-strike",
     git: "https://github.com/natiBirhauz/BallStrike",
-    tags: ["C#", "Unity 3D", "Game Developer", "M.Sc. Project"],
+    tags: ["C#", "Unity 3D", "Physics Engine", "M.Sc. Project"],
     download: "https://natibirhauz.itch.io/ball-strike",
     hideViewProject: true,
   },
@@ -75,7 +71,7 @@ const PROJECTS = [
     image: "/openbars.png",
     link: "https://open-tawny-mu.vercel.app",
     git: "https://github.com/natiBirhauz/Open",
-    tags: ["React", "JavaScript", "HTML", "CSS", "Git", "Vercel", "Programmer"],
+    tags: ["React 19", "Leaflet", "Vite", "JavaScript", "Vercel"],
     download: null,
     hideViewProject: false,
   },
@@ -88,35 +84,33 @@ const DEFAULT_EFFECTS: CanvasEffects = {
   pixelate: false,
 };
 
-const normalize = (s: string) => s.toLowerCase().trim();
-
 export default function Home() {
   const { t } = useLang();
-  const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>("all");
-
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
   const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
   const [dynamicColors, setDynamicColors] = useState(false);
-  const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>("medium");
   const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>(DEFAULT_EFFECTS);
   const [wireframeMode, setWireframeMode] = useState(false);
-  const [rainConfig, setRainConfig] = useState<RainConfig>(DEFAULT_RAIN_CONFIG);
-  const [clickFx, setClickFx] = useState<ClickFxMode>("burst");
   const [canvasPaused, setCanvasPaused] = useState(false);
-  const [autoEcoNotice, setAutoEcoNotice] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
-  // Restore saved preferences or auto-select hardware-friendly defaults
+  // Hero Avatar Interactive Easter Egg state
+  const [avatarClicks, setAvatarClicks] = useState(0);
+  const [avatarQuip, setAvatarQuip] = useState<string | null>(null);
+  const [avatarSpinKey, setAvatarSpinKey] = useState(0);
+  const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
+
+  // Copy email state
+  const [emailCopied, setEmailCopied] = useState(false);
+
+  // Restore saved preferences
   useEffect(() => {
     window.scrollTo(0, 0);
-
-    const isMobile = window.innerWidth < 768;
-    const cores = navigator.hardwareConcurrency ?? 8;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let restored = false;
     try {
       const raw = window.localStorage.getItem(CANVAS_STORAGE_KEY);
       if (raw) {
@@ -124,30 +118,20 @@ export default function Home() {
         if (saved.mode) setCanvasMode(saved.mode);
         if (saved.palette) setCanvasPalette(saved.palette);
         if (typeof saved.dynamicColors === "boolean") setDynamicColors(saved.dynamicColors);
-        if (saved.density) setCanvasDensity(saved.density);
         if (saved.effects) setCanvasEffects({ ...DEFAULT_EFFECTS, ...saved.effects });
         if (typeof saved.wireframeMode === "boolean") setWireframeMode(saved.wireframeMode);
-        if (saved.rainConfig) setRainConfig({ ...DEFAULT_RAIN_CONFIG, ...saved.rainConfig });
-        if (saved.clickFx) setClickFx(saved.clickFx);
-        restored = true;
       }
     } catch {
-      // ignore invalid storage
+      // ignore
     }
 
     if (prefersReduced) {
-      setCanvasDensity("low");
-      setRainConfig((prev) => ({ ...prev, enabled: false }));
       setCanvasPaused(true);
-    } else if (!restored && (isMobile || cores <= 4)) {
-      setCanvasDensity("low");
-      setRainConfig((prev) => ({ ...prev, amount: "low" }));
     }
-
     setHydrated(true);
   }, []);
 
-  // Persist user Canvas preferences
+  // Persist user preferences
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -157,64 +141,77 @@ export default function Home() {
           mode: canvasMode,
           palette: canvasPalette,
           dynamicColors,
-          density: canvasDensity,
           effects: canvasEffects,
           wireframeMode,
-          rainConfig,
-          clickFx,
         })
       );
     } catch {
       // ignore
     }
-  }, [
-    hydrated,
-    canvasMode,
-    canvasPalette,
-    dynamicColors,
-    canvasDensity,
-    canvasEffects,
-    wireframeMode,
-    rainConfig,
-    clickFx,
-  ]);
+  }, [hydrated, canvasMode, canvasPalette, dynamicColors, canvasEffects, wireframeMode]);
 
-  // Sync full-site CSS accent variables with selected palette
+  // Sync site accent colors with active palette
   useEffect(() => {
     if (!dynamicColors) {
       applyPaletteTheme(canvasPalette);
     }
   }, [canvasPalette, dynamicColors]);
 
+  useEffect(() => {
+    return () => {
+      if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
+    };
+  }, []);
+
   const handlePaletteSelect = useCallback((p: CanvasPalette) => {
     setDynamicColors(false);
     setCanvasPalette(p);
   }, []);
 
-  const handleRainChange = useCallback((patch: Partial<RainConfig>) => {
-    setRainConfig((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const handleAvatarClick = () => {
+    const nextClicks = avatarClicks + 1;
+    setAvatarClicks(nextClicks);
+    setAvatarSpinKey((k) => k + 1);
 
-  const handleAutoEcoTrigger = useCallback(() => {
-    setCanvasDensity("low");
-    setRainConfig((prev) => ({ ...prev, amount: "low" }));
-    setAutoEcoNotice(true);
-  }, []);
+    const quips = t.hero.avatarQuips;
+    const isFifth = nextClicks % quips.length === 0;
+    const msg = quips[(nextClicks - 1) % quips.length];
+    setAvatarQuip(msg);
+
+    if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
+    avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 2600);
+
+    // Emit glowing low-poly prism burst from the exact center of the avatar!
+    if (avatarBoxRef.current) {
+      const rect = avatarBoxRef.current.getBoundingClientRect();
+      window.dispatchEvent(
+        new CustomEvent("canvas-avatar-burst", {
+          detail: {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            celebratory: isFifth,
+          },
+        })
+      );
+    }
+
+    // 5th click Easter Egg: cycles to the next color palette!
+    if (isFifth) {
+      setDynamicColors(false);
+      setCanvasPalette((prev) => {
+        const idx = PALETTE_LIST.findIndex((p) => p.id === prev);
+        return PALETTE_LIST[(idx + 1) % PALETTE_LIST.length].id;
+      });
+    }
+  };
 
   const handleCanvasReset = useCallback(() => {
-    const isLowSpec =
-      typeof window !== "undefined" &&
-      (window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4);
     setCanvasMode("core");
     setCanvasPalette("emerald");
     setDynamicColors(false);
-    setCanvasDensity(isLowSpec ? "low" : "medium");
     setCanvasEffects(DEFAULT_EFFECTS);
     setWireframeMode(false);
-    setRainConfig(isLowSpec ? { ...DEFAULT_RAIN_CONFIG, amount: "low" } : DEFAULT_RAIN_CONFIG);
-    setClickFx("burst");
     setCanvasPaused(false);
-    setAutoEcoNotice(false);
     setResetSignal((s) => s + 1);
     applyPaletteTheme("emerald");
     try {
@@ -228,33 +225,27 @@ export default function Home() {
     setCanvasEffects((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleBadgeClick = (item: string) => {
-    setActiveCategory("all");
-    const next = activeFilter === item ? null : item;
-    setActiveFilter(next);
-    if (next) {
-      setTimeout(
-        () => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" }),
-        100
-      );
+  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  };
+
+  const handleCopyEmail = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText("nati4455@gmail.com");
+      setEmailCopied(true);
+      setTimeout(() => setEmailCopied(false), 2000);
+    } catch {
+      // clipboard unavailable
     }
   };
 
-  const handleCategoryClick = (cat: ProjectCategory) => {
-    setActiveFilter(null);
-    setActiveCategory(cat);
-  };
-
-  const visibleProjects = PROJECTS.filter((p) => {
-    if (activeCategory !== "all" && p.category !== activeCategory) return false;
-    return true;
-  });
-
-  const isHighlighted = (tags: readonly string[]) =>
-    activeFilter === null || tags.some((tag) => normalize(tag) === normalize(activeFilter));
-
-  const hasFilterMatch =
-    activeFilter === null || visibleProjects.some((p) => isHighlighted(p.tags));
+  const visibleProjects = PROJECTS.filter((p) =>
+    activeCategory === "all" ? true : p.category === activeCategory
+  );
 
   const categoryTabs: { id: ProjectCategory; label: string }[] = [
     { id: "all", label: t.projects.categories.all },
@@ -265,22 +256,18 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* Unified 6-World Low-Poly + 3D Falling Shapes + Interactive Click FX Engine */}
+      {/* Unified Auto-Scaling 6-World Low-Poly + Mixed/Rare 3D Shapes + Click FX Engine */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
         dynamicColors={dynamicColors}
-        density={canvasDensity}
         effects={canvasEffects}
         wireframeOnly={wireframeMode}
-        rainConfig={rainConfig}
-        clickFx={clickFx}
         paused={canvasPaused}
         resetSignal={resetSignal}
-        onAutoEcoTrigger={handleAutoEcoTrigger}
       />
 
-      {/* Clean 3-Tab Background Studio */}
+      {/* Single Clean Background Customization Panel */}
       <CanvasAIDock
         activeMode={canvasMode}
         onModeChange={setCanvasMode}
@@ -288,23 +275,13 @@ export default function Home() {
         onPaletteChange={handlePaletteSelect}
         dynamicColors={dynamicColors}
         onToggleDynamicColors={() => setDynamicColors((prev) => !prev)}
-        density={canvasDensity}
-        onDensityChange={(d) => {
-          setCanvasDensity(d);
-          setAutoEcoNotice(false);
-        }}
         effects={canvasEffects}
         onToggleEffect={handleToggleEffect}
         wireframeMode={wireframeMode}
         onToggleWireframe={() => setWireframeMode((prev) => !prev)}
-        rainConfig={rainConfig}
-        onRainChange={handleRainChange}
-        clickFx={clickFx}
-        onClickFxChange={setClickFx}
         paused={canvasPaused}
         onTogglePaused={() => setCanvasPaused((prev) => !prev)}
         onReset={handleCanvasReset}
-        autoEcoNotice={autoEcoNotice}
       />
 
       {/* CanvasUI Frame Layout */}
@@ -319,23 +296,45 @@ export default function Home() {
         >
           <Reveal direction="down" delay={75}>
             <div className="relative group mb-7">
+              {/* Interactive Speech Bubble Easter Egg */}
+              <AnimatePresence>
+                {avatarQuip && (
+                  <motion.div
+                    key={avatarSpinKey}
+                    initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.92 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                    className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border accent-surface bg-zinc-950/92 px-3.5 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md z-30"
+                  >
+                    {avatarQuip}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               <div className="absolute -inset-1.5 rounded-full accent-halo opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-subtle" />
-              <div className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden">
-                <motion.div
-                  whileHover={{ scale: 1.07 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 18 }}
-                  className="w-full h-full flex items-center justify-center"
-                >
-                  <Image
-                    src="/Picture.png"
-                    alt="נתנאל בירהאוז"
-                    width={208}
-                    height={208}
-                    className="object-cover"
-                    priority
-                  />
-                </motion.div>
-              </div>
+              <motion.button
+                ref={avatarBoxRef}
+                type="button"
+                onClick={handleAvatarClick}
+                aria-label={t.hero.title}
+                key={`btn-${avatarSpinKey}`}
+                initial={avatarSpinKey > 0 ? { scale: 0.92, rotate: -6 } : false}
+                animate={{ scale: 1, rotate: 0 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.93 }}
+                transition={{ type: "spring", stiffness: 360, damping: 16 }}
+                className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden cursor-pointer focus:outline-none"
+              >
+                <Image
+                  src="/Picture.png"
+                  alt="נתנאל בירהאוז"
+                  width={208}
+                  height={208}
+                  className="h-full w-full object-cover select-none"
+                  priority
+                />
+              </motion.button>
             </div>
           </Reveal>
 
@@ -445,7 +444,7 @@ export default function Home() {
         </section>
 
         {/* SKILLS SPOTLIGHT */}
-        <SkillSpotlight onBadgeClick={handleBadgeClick} activeFilter={activeFilter} />
+        <SkillSpotlight />
 
         {/* PROJECTS */}
         <section
@@ -465,15 +464,15 @@ export default function Home() {
               </h2>
             </div>
 
-            {/* 1-Click Category Filter Pills */}
+            {/* Clean Category Filter Pills */}
             <div className="flex flex-wrap items-center gap-2">
               {categoryTabs.map((cat) => {
-                const selected = activeCategory === cat.id && !activeFilter;
+                const selected = activeCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => handleCategoryClick(cat.id)}
+                    onClick={() => setActiveCategory(cat.id)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                       selected
                         ? "accent-chip-active shadow-sm"
@@ -484,60 +483,23 @@ export default function Home() {
                   </button>
                 );
               })}
-
-              {activeFilter && (
-                <div className="flex items-center gap-2 ms-1">
-                  <span className="rounded-full border accent-surface px-3 py-1 font-mono text-xs">
-                    {activeFilter}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveFilter(null)}
-                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
-                  >
-                    {t.projects.clear}
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 
-          {!hasFilterMatch && activeFilter && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 text-sm text-zinc-300 backdrop-blur-md">
-              <span>
-                {t.nav.about === "אודות"
-                  ? `הניסיון ב-${activeFilter} מגיע ממערכות ארגוניות, תואר ומילואים — מוזמן לשאול את NATI-BOT לפרטים!`
-                  : `Experience with ${activeFilter} comes from enterprise, defense & academic systems — ask NATI-BOT for details!`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveFilter(null)}
-                className="rounded-full border accent-surface px-3.5 py-1 text-xs font-semibold cursor-pointer"
-              >
-                {t.projects.clear}
-              </button>
-            </div>
-          )}
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {visibleProjects.map((project, idx) => {
-              const highlighted = isHighlighted(project.tags);
               const delays = [0, 100, 200, 300] as const;
 
               return (
                 <Reveal key={project.key} direction="up" delay={delays[idx % 4]}>
                   <motion.div
+                    onMouseMove={handleCardMouseMove}
                     whileHover={{ y: -4 }}
                     transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full ${
-                      highlighted
-                        ? "border-white/14 bg-zinc-950/86 accent-hover-border hover:bg-zinc-950/94"
-                        : "border-white/5 bg-zinc-950/45 opacity-45"
-                    }`}
+                    className="card-spotlight group relative flex flex-col justify-between rounded-2xl border border-white/14 bg-zinc-950/86 p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full accent-hover-border hover:bg-zinc-950/94"
                     style={{
-                      boxShadow: highlighted
-                        ? "0 20px 45px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08)"
-                        : "none",
+                      boxShadow:
+                        "0 20px 45px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08)",
                     }}
                   >
                     <span className="canvas-crosshair -top-[6px] -left-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -586,24 +548,14 @@ export default function Home() {
 
                     <div className="mt-6 pt-4 border-t border-white/10 flex flex-col gap-4">
                       <div className="flex flex-wrap gap-1.5">
-                        {project.tags.map((tag) => {
-                          const active =
-                            activeFilter !== null && normalize(tag) === normalize(activeFilter);
-                          return (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => handleBadgeClick(tag)}
-                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition-all cursor-pointer ${
-                                active
-                                  ? "border accent-chip-active font-semibold"
-                                  : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
-                              }`}
-                            >
-                              {tag}
-                            </button>
-                          );
-                        })}
+                        {project.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 font-mono text-[11px] text-zinc-400"
+                          >
+                            {tag}
+                          </span>
+                        ))}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -700,44 +652,66 @@ export default function Home() {
 
           <Reveal direction="up" delay={150}>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              {[
-                {
-                  href: "https://github.com/natibirhauz",
-                  label: t.nav.github,
-                  sub: "@natiBirhauz",
-                  icon: (
-                    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 fill-current">
-                      <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
-                    </svg>
-                  ),
-                },
-                {
-                  href: "https://www.linkedin.com/in/nati-birhauz-296724159/",
-                  label: t.nav.linkedin,
-                  sub: "Netanel Birhauz",
-                  icon: (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-                      <rect width="4" height="12" x="2" y="9" />
-                      <circle cx="4" cy="4" r="2" />
-                    </svg>
-                  ),
-                },
-                {
-                  href: "mailto:nati4455@gmail.com",
-                  label: t.contact.email,
-                  sub: "nati4455@gmail.com",
-                  icon: (
+              <motion.a
+                href="https://github.com/natibirhauz"
+                target="_blank"
+                rel="noopener noreferrer"
+                whileHover={{ y: -3, scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/84 px-5 py-3.5 backdrop-blur-md transition-all accent-hover-border text-start w-full sm:w-auto min-w-[230px]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 fill-current">
+                    <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-white">{t.nav.github}</div>
+                  <div dir="ltr" className="font-mono text-xs text-zinc-400">@natiBirhauz</div>
+                </div>
+              </motion.a>
+
+              <motion.a
+                href="https://www.linkedin.com/in/nati-birhauz-296724159/"
+                target="_blank"
+                rel="noopener noreferrer"
+                whileHover={{ y: -3, scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/84 px-5 py-3.5 backdrop-blur-md transition-all accent-hover-border text-start w-full sm:w-auto min-w-[230px]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+                    <rect width="4" height="12" x="2" y="9" />
+                    <circle cx="4" cy="4" r="2" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-white">{t.nav.linkedin}</div>
+                  <div dir="ltr" className="font-mono text-xs text-zinc-400">Netanel Birhauz</div>
+                </div>
+              </motion.a>
+
+              {/* Email Card with 1-Click Copy Button */}
+              <motion.div
+                whileHover={{ y: -3, scale: 1.02 }}
+                transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-white/12 bg-zinc-950/84 px-5 py-3.5 backdrop-blur-md transition-all accent-hover-border text-start w-full sm:w-auto min-w-[260px]"
+              >
+                <a href="mailto:nati4455@gmail.com" className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       width="16"
@@ -752,30 +726,27 @@ export default function Home() {
                       <rect width="20" height="16" x="2" y="4" rx="2" />
                       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                     </svg>
-                  ),
-                },
-              ].map(({ href, label, sub, icon }) => (
-                <motion.a
-                  key={href}
-                  href={href}
-                  target={href.startsWith("mailto") ? undefined : "_blank"}
-                  rel={href.startsWith("mailto") ? undefined : "noopener noreferrer"}
-                  whileHover={{ y: -3, scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 backdrop-blur-md transition-all accent-hover-border text-start w-full sm:w-auto min-w-[230px]"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
-                    {icon}
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-white">{label}</div>
+                    <div className="text-sm font-semibold text-white">{t.contact.email}</div>
                     <div dir="ltr" className="font-mono text-xs text-zinc-400">
-                      {sub}
+                      nati4455@gmail.com
                     </div>
                   </div>
-                </motion.a>
-              ))}
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                    emailCopied
+                      ? "accent-surface"
+                      : "border-white/12 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  {emailCopied ? t.contact.copied : t.contact.copyEmail}
+                </button>
+              </motion.div>
             </div>
           </Reveal>
         </section>

@@ -14,25 +14,10 @@ export type { CanvasPalette };
 export type CanvasAIMode =
   | "core"      // True directional-lit Low-Poly Facets
   | "hexagons"  // Glowing Honeycomb cells with inner rings
-  | "shards"    // Shattered floating crystal prism islands with dark voids
-  | "neural"    // Pure AI Neural Network with traveling laser pulses (no triangle grid)
-  | "quantum"   // Flowing 3D-projected glowing Energy Wave ribbons (no triangle grid)
-  | "vortex";   // Rotating Polar Spiral Galaxy with glowing core
-
-export type CanvasDensity = "low" | "medium" | "high";
-export type RainShapeKind = "mix" | "tetra" | "octa" | "cube";
-export type RainAmount = "low" | "medium" | "high";
-export type RainSize = "sm" | "md" | "lg";
-export type RainStyle = "wireframe" | "filled";
-export type ClickFxMode = "shockwave" | "burst" | "off";
-
-export interface RainConfig {
-  enabled: boolean;
-  amount: RainAmount;
-  size: RainSize;
-  shape: RainShapeKind;
-  style: RainStyle;
-}
+  | "shards"    // Shattered floating crystal prism islands
+  | "neural"    // Pure AI Neural Network with live firing pulses
+  | "quantum"   // Flowing 3D-projected glowing Energy Wave ribbons
+  | "vortex";   // Rotating Polar Spiral Galaxy
 
 export interface CanvasEffects {
   glow: boolean;
@@ -40,6 +25,10 @@ export interface CanvasEffects {
   pulse: boolean;
   pixelate: boolean;
 }
+
+type InternalTier = "eco" | "standard";
+type PolyKind = 0 | 1 | 2 | 3; // 0: tetra, 1: octa, 2: cube, 3: hex-crystal
+type RainVisualPattern = "wireframe" | "filled" | "dashed" | "nested" | "rare";
 
 interface Point {
   baseX: number;
@@ -58,7 +47,7 @@ interface Point {
 interface PolygonShape {
   indices: number[];
   colorSeed: number;
-  shrink?: number; // Used in Shards mode for floating shattered islands
+  shrink?: number;
 }
 
 interface SignalPulse {
@@ -103,8 +92,10 @@ interface RainShape {
   vrx: number;
   vry: number;
   vrz: number;
-  kind: 0 | 1 | 2;
+  kind: PolyKind;
+  pattern: RainVisualPattern;
   tintAlt: boolean;
+  rareHue: number;
 }
 
 interface LiveColorState {
@@ -117,9 +108,9 @@ interface LiveColorState {
   glowRgb: [number, number, number];
 }
 
-// 3D Polyhedron definitions (vertices, edges, AND faces for filled low-poly 3D rendering!)
+// 4 rich 3D polyhedra (Pyramid, Diamond, Cube, Elongated Hex Crystal)
 const POLY_VERTS: Array<Array<[number, number, number]>> = [
-  // 0: Tetrahedron (Pyramid)
+  // 0: Tetrahedron
   [
     [0, 1.05, 0],
     [-0.95, -0.35, 0.55],
@@ -128,23 +119,34 @@ const POLY_VERTS: Array<Array<[number, number, number]>> = [
   ],
   // 1: Octahedron (Diamond)
   [
-    [0, 1.1, 0],
-    [0, -1.1, 0],
-    [1.0, 0, 0],
-    [-1.0, 0, 0],
-    [0, 0, 1.0],
-    [0, 0, -1.0],
+    [0, 1.15, 0],
+    [0, -1.15, 0],
+    [0.95, 0, 0],
+    [-0.95, 0, 0],
+    [0, 0, 0.95],
+    [0, 0, -0.95],
   ],
   // 2: Cube
   [
-    [-0.72, -0.72, -0.72],
-    [0.72, -0.72, -0.72],
-    [0.72, 0.72, -0.72],
-    [-0.72, 0.72, -0.72],
-    [-0.72, -0.72, 0.72],
-    [0.72, -0.72, 0.72],
-    [0.72, 0.72, 0.72],
-    [-0.72, 0.72, 0.72],
+    [-0.7, -0.7, -0.7],
+    [0.7, -0.7, -0.7],
+    [0.7, 0.7, -0.7],
+    [-0.7, 0.7, -0.7],
+    [-0.7, -0.7, 0.7],
+    [0.7, -0.7, 0.7],
+    [0.7, 0.7, 0.7],
+    [-0.7, 0.7, 0.7],
+  ],
+  // 3: Elongated Hexagonal Bipyramid (Rare Crystal Gem!)
+  [
+    [0, 1.45, 0],
+    [0, -1.45, 0],
+    [0.75, 0, 0],
+    [0.375, 0, 0.65],
+    [-0.375, 0, 0.65],
+    [-0.75, 0, 0],
+    [-0.375, 0, -0.65],
+    [0.375, 0, -0.65],
   ],
 ];
 
@@ -162,29 +164,28 @@ const POLY_EDGES: Array<Array<[number, number]>> = [
     [4, 5], [5, 6], [6, 7], [7, 4],
     [0, 4], [1, 5], [2, 6], [3, 7],
   ],
+  [
+    [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7],
+    [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7],
+    [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 2],
+  ],
 ];
 
 const POLY_FACES: Array<Array<number[]>> = [
-  // Tetrahedron faces
   [
-    [0, 1, 2],
-    [0, 2, 3],
-    [0, 3, 1],
-    [1, 3, 2],
+    [0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2],
   ],
-  // Octahedron faces
   [
     [0, 4, 2], [0, 2, 5], [0, 5, 3], [0, 3, 4],
     [1, 2, 4], [1, 5, 2], [1, 3, 5], [1, 4, 3],
   ],
-  // Cube faces
   [
-    [0, 1, 2, 3],
-    [4, 5, 6, 7],
-    [0, 1, 5, 4],
-    [2, 3, 7, 6],
-    [0, 3, 7, 4],
-    [1, 2, 6, 5],
+    [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
+    [2, 3, 7, 6], [0, 3, 7, 4], [1, 2, 6, 5],
+  ],
+  [
+    [0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 6], [0, 6, 7], [0, 7, 2],
+    [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 6, 5], [1, 7, 6], [1, 2, 7],
   ],
 ];
 
@@ -198,26 +199,24 @@ function lerpHue(a: number, b: number, t: number): number {
   return (a + diff * t + 360) % 360;
 }
 
-export const DEFAULT_RAIN_CONFIG: RainConfig = {
-  enabled: true,
-  amount: "medium",
-  size: "md",
-  shape: "mix",
-  style: "filled",
-};
+function pickRandomPattern(forceRare = false): RainVisualPattern {
+  if (forceRare) return "rare";
+  const r = Math.random();
+  if (r < 0.09) return "rare";      // ~9% special prismatic Easter Egg crystal!
+  if (r < 0.27) return "nested";    // ~18% double nested 3D shape (core inside shell)
+  if (r < 0.45) return "dashed";    // ~18% sci-fi dashed wireframe pattern
+  if (r < 0.74) return "filled";    // ~29% translucent low-poly shaded 3D faces
+  return "wireframe";               // ~26% crisp glowing wireframe
+}
 
 interface Props {
   mode?: CanvasAIMode;
   palette?: CanvasPalette;
   dynamicColors?: boolean;
-  density?: CanvasDensity;
   effects?: CanvasEffects;
   wireframeOnly?: boolean;
-  rainConfig?: RainConfig;
-  clickFx?: ClickFxMode;
   paused?: boolean;
   resetSignal?: number;
-  onAutoEcoTrigger?: () => void;
   interactive?: boolean;
 }
 
@@ -225,7 +224,6 @@ export default function LowPolyCanvas({
   mode = "core",
   palette = "emerald",
   dynamicColors = false,
-  density = "medium",
   effects = {
     glow: false,
     motionSmear: false,
@@ -233,24 +231,18 @@ export default function LowPolyCanvas({
     pixelate: false,
   },
   wireframeOnly = false,
-  rainConfig = DEFAULT_RAIN_CONFIG,
-  clickFx = "burst",
   paused = false,
   resetSignal = 0,
-  onAutoEcoTrigger,
   interactive = true,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<CanvasAIMode>(mode);
   const paletteRef = useRef<CanvasPalette>(palette);
   const dynamicColorsRef = useRef<boolean>(dynamicColors);
-  const densityRef = useRef<CanvasDensity>(density);
   const effectsRef = useRef<CanvasEffects>(effects);
   const wireframeRef = useRef<boolean>(wireframeOnly);
-  const rainConfigRef = useRef<RainConfig>(rainConfig);
-  const clickFxRef = useRef<ClickFxMode>(clickFx);
   const pausedRef = useRef<boolean>(paused);
-  const autoEcoCallbackRef = useRef(onAutoEcoTrigger);
+  const tierRef = useRef<InternalTier>("standard");
 
   const initSpec = PALETTE_THEMES[palette] ?? PALETTE_THEMES.emerald;
   const liveColorRef = useRef<LiveColorState>({
@@ -287,32 +279,37 @@ export default function LowPolyCanvas({
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { paletteRef.current = palette; }, [palette]);
   useEffect(() => { dynamicColorsRef.current = dynamicColors; }, [dynamicColors]);
-  useEffect(() => { densityRef.current = density; }, [density]);
   useEffect(() => { effectsRef.current = effects; }, [effects]);
   useEffect(() => { wireframeRef.current = wireframeOnly; }, [wireframeOnly]);
-  useEffect(() => { rainConfigRef.current = rainConfig; }, [rainConfig]);
-  useEffect(() => { clickFxRef.current = clickFx; }, [clickFx]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
-  useEffect(() => { autoEcoCallbackRef.current = onAutoEcoTrigger; }, [onAutoEcoTrigger]);
 
-  const initRain = useCallback((width: number, height: number, cfg: RainConfig) => {
-    const countMap: Record<RainAmount, number> = { low: 7, medium: 15, high: 24 };
-    const count = countMap[cfg.amount] ?? 15;
-    const shapes: RainShape[] = [];
+  const createRainShape = useCallback(
+    (width: number, y: number, forceRare = false): RainShape => {
+      const pattern = pickRandomPattern(forceRare);
+      const isRare = pattern === "rare";
+      const kind: PolyKind = isRare
+        ? 3
+        : pattern === "nested"
+        ? 2
+        : ((Math.floor(Math.random() * 4)) as PolyKind);
 
-    for (let i = 0; i < count; i++) {
-      let kind: 0 | 1 | 2 = (i % 3) as 0 | 1 | 2;
-      if (cfg.shape === "tetra") kind = 0;
-      else if (cfg.shape === "octa") kind = 1;
-      else if (cfg.shape === "cube") kind = 2;
+      // Rich organic mix of small, medium, and occasional bold foreground shapes
+      const sizeRoll = Math.random();
+      const baseScale = isRare
+        ? 44 + Math.random() * 14
+        : sizeRoll < 0.35
+        ? 18 + Math.random() * 11
+        : sizeRoll < 0.8
+        ? 30 + Math.random() * 16
+        : 46 + Math.random() * 16;
 
-      shapes.push({
+      return {
         x: Math.random() * width,
-        y: Math.random() * height,
-        z: 0.65 + Math.random() * 0.75,
-        vy: 18 + Math.random() * 24,
+        y,
+        z: 0.62 + Math.random() * 0.72,
+        vy: isRare ? 16 + Math.random() * 10 : 17 + Math.random() * 24,
         vx: (Math.random() - 0.5) * 9,
-        baseScale: 24 + Math.random() * 22,
+        baseScale,
         rx: Math.random() * Math.PI * 2,
         ry: Math.random() * Math.PI * 2,
         rz: Math.random() * Math.PI * 2,
@@ -320,275 +317,262 @@ export default function LowPolyCanvas({
         vry: (Math.random() - 0.5) * 0.9,
         vrz: (Math.random() - 0.5) * 0.6,
         kind,
-        tintAlt: i % 3 === 0,
-      });
-    }
-    rainRef.current = shapes;
-  }, []);
-
-  const initGeometry = useCallback(
-    (width: number, height: number) => {
-      const curMode = modeRef.current;
-      const curDensity = densityRef.current;
-      const points: Point[] = [];
-      const polygons: PolygonShape[] = [];
-      pulsesRef.current = [];
-
-      const densityConfig: Record<
-        CanvasDensity,
-        { stepMult: number; ringCount: number; hexMult: number; maxCols: number; maxRows: number; neuralCount: number }
-      > = {
-        low: { stepMult: 1.65, ringCount: 6, hexMult: 1.48, maxCols: 10, maxRows: 7, neuralCount: 38 },
-        medium: { stepMult: 1.15, ringCount: 8, hexMult: 1.1, maxCols: 14, maxRows: 10, neuralCount: 62 },
-        high: { stepMult: 0.85, ringCount: 11, hexMult: 0.85, maxCols: 18, maxRows: 12, neuralCount: 90 },
+        pattern,
+        tintAlt: Math.random() < 0.35,
+        rareHue: Math.random() * 360,
       };
-      const cfg = densityConfig[curDensity] || densityConfig.medium;
+    },
+    []
+  );
 
-      if (curMode === "neural") {
-        // Pure floating AI neural constellation (NO triangle backdrop!)
-        for (let i = 0; i < cfg.neuralCount; i++) {
-          const bx = Math.random() * width;
-          const by = Math.random() * height;
+  const initRain = useCallback(
+    (width: number, height: number, tier: InternalTier) => {
+      const count = tier === "eco" ? 9 : 16;
+      const shapes: RainShape[] = [];
+      for (let i = 0; i < count; i++) {
+        // Guarantee at least 1 special rare prismatic crystal in the mix!
+        shapes.push(createRainShape(width, Math.random() * height, i === 0));
+      }
+      rainRef.current = shapes;
+    },
+    [createRainShape]
+  );
+
+  const initGeometry = useCallback((width: number, height: number, tier: InternalTier) => {
+    const curMode = modeRef.current;
+    const points: Point[] = [];
+    const polygons: PolygonShape[] = [];
+    pulsesRef.current = [];
+
+    const cfg =
+      tier === "eco"
+        ? { stepMult: 1.55, ringCount: 6, hexMult: 1.42, maxCols: 10, maxRows: 7, neuralCount: 38 }
+        : { stepMult: 1.15, ringCount: 8, hexMult: 1.1, maxCols: 14, maxRows: 10, neuralCount: 60 };
+
+    if (curMode === "neural") {
+      for (let i = 0; i < cfg.neuralCount; i++) {
+        const bx = Math.random() * width;
+        const by = Math.random() * height;
+        points.push({
+          baseX: bx,
+          baseY: by,
+          x: bx,
+          y: by,
+          vx: (Math.random() - 0.5) * 24,
+          vy: (Math.random() - 0.5) * 24,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.7 + Math.random() * 1.1,
+          nodeSize: 2.2 + Math.random() * 2.8,
+        });
+      }
+    } else if (curMode === "quantum") {
+      const ribbonCount = tier === "eco" ? 7 : 10;
+      const cols = tier === "eco" ? 20 : 26;
+      for (let r = 0; r < ribbonCount; r++) {
+        const baseY = height * (0.14 + (r / Math.max(1, ribbonCount - 1)) * 0.76);
+        for (let c = 0; c <= cols; c++) {
+          const baseX = (c / cols) * (width + 80) - 40;
+          points.push({
+            baseX,
+            baseY,
+            x: baseX,
+            y: baseY,
+            vx: 0,
+            vy: 0,
+            phase: c * 0.35 + r * 0.65,
+            speed: 1.0 + (r % 3) * 0.25,
+            radius: r,
+            angle: cols + 1,
+          });
+        }
+      }
+    } else if (curMode === "vortex") {
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const rings = cfg.ringCount;
+      const maxRadius = Math.hypot(width, height) * 0.62;
+
+      points.push({
+        baseX: centerX,
+        baseY: centerY,
+        x: centerX,
+        y: centerY,
+        vx: 0,
+        vy: 0,
+        phase: 0,
+        speed: 1,
+        radius: 0,
+        angle: 0,
+      });
+
+      const ringStarts: number[] = [0];
+      const ringCounts: number[] = [1];
+
+      for (let r = 1; r <= rings; r++) {
+        const radius = (r / rings) * maxRadius;
+        const pointsInRing = Math.min(26, Math.max(8, r * 4));
+        ringStarts.push(points.length);
+        ringCounts.push(pointsInRing);
+
+        for (let a = 0; a < pointsInRing; a++) {
+          const baseAngle = (a / pointsInRing) * Math.PI * 2 + r * 0.42;
+          const bx = centerX + Math.cos(baseAngle) * radius;
+          const by = centerY + Math.sin(baseAngle) * radius;
           points.push({
             baseX: bx,
             baseY: by,
             x: bx,
             y: by,
-            vx: (Math.random() - 0.5) * 24,
-            vy: (Math.random() - 0.5) * 24,
-            phase: Math.random() * Math.PI * 2,
-            speed: 0.7 + Math.random() * 1.1,
-            nodeSize: 2.2 + Math.random() * 2.8,
+            vx: 0,
+            vy: 0,
+            phase: (r + a) * 0.5,
+            speed: 0.9,
+            radius,
+            angle: baseAngle,
           });
         }
-      } else if (curMode === "quantum") {
-        // Flowing 3D-projected Energy Wave Ribbons (stores ribbon rows, no triangles)
-        const ribbonCount = curDensity === "low" ? 7 : curDensity === "high" ? 13 : 10;
-        const cols = curDensity === "low" ? 20 : curDensity === "high" ? 34 : 26;
-        for (let r = 0; r < ribbonCount; r++) {
-          const baseY = height * (0.14 + (r / Math.max(1, ribbonCount - 1)) * 0.76);
-          for (let c = 0; c <= cols; c++) {
-            const baseX = (c / cols) * (width + 80) - 40;
-            points.push({
-              baseX,
-              baseY,
-              x: baseX,
-              y: baseY,
-              vx: 0,
-              vy: 0,
-              phase: c * 0.35 + r * 0.65,
-              speed: 1.0 + (r % 3) * 0.25,
-              radius: r, // ribbon index
-              angle: cols + 1, // row stride
-            });
-          }
-        }
-      } else if (curMode === "vortex") {
-        // Polar Spiral Galaxy
-        const centerX = width / 2;
-        const centerY = height / 2;
-        const rings = cfg.ringCount;
-        const maxRadius = Math.hypot(width, height) * 0.62;
+      }
 
-        points.push({
-          baseX: centerX,
-          baseY: centerY,
-          x: centerX,
-          y: centerY,
-          vx: 0,
-          vy: 0,
-          phase: 0,
-          speed: 1,
-          radius: 0,
-          angle: 0,
+      const firstStart = ringStarts[1];
+      const firstCount = ringCounts[1];
+      for (let a = 0; a < firstCount; a++) {
+        polygons.push({
+          indices: [0, firstStart + a, firstStart + ((a + 1) % firstCount)],
+          colorSeed: a / firstCount,
         });
+      }
 
-        const ringStarts: number[] = [0];
-        const ringCounts: number[] = [1];
-
-        for (let r = 1; r <= rings; r++) {
-          const radius = (r / rings) * maxRadius;
-          const pointsInRing = Math.min(26, Math.max(8, r * 4));
-          ringStarts.push(points.length);
-          ringCounts.push(pointsInRing);
-
-          for (let a = 0; a < pointsInRing; a++) {
-            const baseAngle = (a / pointsInRing) * Math.PI * 2 + r * 0.42;
-            const bx = centerX + Math.cos(baseAngle) * radius;
-            const by = centerY + Math.sin(baseAngle) * radius;
-            points.push({
-              baseX: bx,
-              baseY: by,
-              x: bx,
-              y: by,
-              vx: 0,
-              vy: 0,
-              phase: (r + a) * 0.5,
-              speed: 0.9,
-              radius,
-              angle: baseAngle,
-            });
+      for (let r = 2; r <= rings; r++) {
+        const outerStart = ringStarts[r];
+        const outerCount = ringCounts[r];
+        const innerStart = ringStarts[r - 1];
+        const innerCount = ringCounts[r - 1];
+        for (let a = 0; a < outerCount; a++) {
+          const o1 = outerStart + a;
+          const o2 = outerStart + ((a + 1) % outerCount);
+          const i1 = innerStart + (Math.floor((a / outerCount) * innerCount) % innerCount);
+          const i2 = innerStart + (Math.floor(((a + 1) / outerCount) * innerCount) % innerCount);
+          polygons.push({ indices: [o1, o2, i1], colorSeed: (a % 6) / 6 });
+          if (i1 !== i2) {
+            polygons.push({ indices: [o2, i2, i1], colorSeed: ((a + 3) % 6) / 6 });
           }
         }
+      }
+    } else if (curMode === "hexagons") {
+      const baseHexSize = Math.max(52, Math.min(width, height) / 11.5);
+      const hexSize = baseHexSize * cfg.hexMult;
+      const hexWidth = hexSize * Math.sqrt(3);
+      const hexHeight = hexSize * 1.5;
+      const cols = Math.min(cfg.maxCols + 2, Math.ceil(width / hexWidth) + 2);
+      const rows = Math.min(cfg.maxRows + 2, Math.ceil(height / hexHeight) + 2);
 
-        const firstStart = ringStarts[1];
-        const firstCount = ringCounts[1];
-        for (let a = 0; a < firstCount; a++) {
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const xOffset = r % 2 === 1 ? hexWidth / 2 : 0;
+          const centerX = c * hexWidth + xOffset;
+          const centerY = r * hexHeight;
+          const startIdx = points.length;
+
+          for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI / 180) * (60 * i - 30);
+            const px = centerX + hexSize * 0.9 * Math.cos(angle);
+            const py = centerY + hexSize * 0.9 * Math.sin(angle);
+            points.push({
+              baseX: px,
+              baseY: py,
+              x: px,
+              y: py,
+              vx: 0,
+              vy: 0,
+              phase: r * 0.6 + c * 0.4,
+              speed: 0.9,
+            });
+          }
+
           polygons.push({
-            indices: [0, firstStart + a, firstStart + ((a + 1) % firstCount)],
-            colorSeed: a / firstCount,
+            indices: [
+              startIdx, startIdx + 1, startIdx + 2,
+              startIdx + 3, startIdx + 4, startIdx + 5,
+            ],
+            colorSeed: Math.random(),
           });
         }
+      }
+    } else {
+      const isShards = curMode === "shards";
+      const baseStep = isShards ? 132 : 126;
+      const stepSize = Math.max(66, baseStep * cfg.stepMult);
+      const cols = Math.min(cfg.maxCols, Math.max(6, Math.floor(width / stepSize)));
+      const rows = Math.min(cfg.maxRows, Math.max(5, Math.floor(height / stepSize)));
+      const stepX = width / cols;
+      const stepY = height / rows;
 
-        for (let r = 2; r <= rings; r++) {
-          const outerStart = ringStarts[r];
-          const outerCount = ringCounts[r];
-          const innerStart = ringStarts[r - 1];
-          const innerCount = ringCounts[r - 1];
-          for (let a = 0; a < outerCount; a++) {
-            const o1 = outerStart + a;
-            const o2 = outerStart + ((a + 1) % outerCount);
-            const i1 = innerStart + (Math.floor((a / outerCount) * innerCount) % innerCount);
-            const i2 = innerStart + (Math.floor(((a + 1) / outerCount) * innerCount) % innerCount);
-            polygons.push({ indices: [o1, o2, i1], colorSeed: (a % 6) / 6 });
-            if (i1 !== i2) {
-              polygons.push({ indices: [o2, i2, i1], colorSeed: ((a + 3) % 6) / 6 });
+      for (let r = 0; r <= rows; r++) {
+        for (let c = 0; c <= cols; c++) {
+          const isBorder = r === 0 || r === rows || c === 0 || c === cols;
+          const jitterFactor = isShards ? 0.96 : 0.66;
+          const jitterX = isBorder ? 0 : (Math.random() - 0.5) * stepX * jitterFactor;
+          const jitterY = isBorder ? 0 : (Math.random() - 0.5) * stepY * jitterFactor;
+          const baseX = c * stepX + jitterX;
+          const baseY = r * stepY + jitterY;
+
+          points.push({
+            baseX,
+            baseY,
+            x: baseX,
+            y: baseY,
+            vx: 0,
+            vy: 0,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.75 + Math.random() * 0.75,
+          });
+        }
+      }
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i1 = r * (cols + 1) + c;
+          const i2 = i1 + 1;
+          const i3 = (r + 1) * (cols + 1) + c;
+          const i4 = i3 + 1;
+
+          const shrinkVal = isShards ? 0.74 + Math.random() * 0.14 : 1;
+          const skipSome = isShards && Math.random() < 0.18;
+
+          if ((r + c) % 2 === 0) {
+            polygons.push({ indices: [i1, i2, i3], colorSeed: Math.random(), shrink: shrinkVal });
+            if (!skipSome) {
+              polygons.push({ indices: [i2, i4, i3], colorSeed: Math.random(), shrink: shrinkVal });
             }
-          }
-        }
-      } else if (curMode === "hexagons") {
-        // Futuristic Honeycomb Grid
-        const baseHexSize = Math.max(52, Math.min(width, height) / 11.5);
-        const hexSize = baseHexSize * cfg.hexMult;
-        const hexWidth = hexSize * Math.sqrt(3);
-        const hexHeight = hexSize * 1.5;
-        const cols = Math.min(cfg.maxCols + 2, Math.ceil(width / hexWidth) + 2);
-        const rows = Math.min(cfg.maxRows + 2, Math.ceil(height / hexHeight) + 2);
-
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const xOffset = r % 2 === 1 ? hexWidth / 2 : 0;
-            const centerX = c * hexWidth + xOffset;
-            const centerY = r * hexHeight;
-            const startIdx = points.length;
-
-            for (let i = 0; i < 6; i++) {
-              const angle = (Math.PI / 180) * (60 * i - 30);
-              const px = centerX + hexSize * 0.9 * Math.cos(angle);
-              const py = centerY + hexSize * 0.9 * Math.sin(angle);
-              points.push({
-                baseX: px,
-                baseY: py,
-                x: px,
-                y: py,
-                vx: 0,
-                vy: 0,
-                phase: (r * 0.6 + c * 0.4),
-                speed: 0.9,
-              });
-            }
-
-            polygons.push({
-              indices: [
-                startIdx, startIdx + 1, startIdx + 2,
-                startIdx + 3, startIdx + 4, startIdx + 5,
-              ],
-              colorSeed: Math.random(),
-            });
-          }
-        }
-      } else {
-        // Core (Classic Connected Low-Poly) vs Shards (Shattered Floating Crystal Islands!)
-        const isShards = curMode === "shards";
-        const baseStep = isShards ? 132 : 126;
-        const stepSize = Math.max(66, baseStep * cfg.stepMult);
-        const cols = Math.min(cfg.maxCols, Math.max(6, Math.floor(width / stepSize)));
-        const rows = Math.min(cfg.maxRows, Math.max(5, Math.floor(height / stepSize)));
-        const stepX = width / cols;
-        const stepY = height / rows;
-
-        for (let r = 0; r <= rows; r++) {
-          for (let c = 0; c <= cols; c++) {
-            const isBorder = r === 0 || r === rows || c === 0 || c === cols;
-            const jitterFactor = isShards ? 0.96 : 0.66;
-            const jitterX = isBorder ? 0 : (Math.random() - 0.5) * stepX * jitterFactor;
-            const jitterY = isBorder ? 0 : (Math.random() - 0.5) * stepY * jitterFactor;
-            const baseX = c * stepX + jitterX;
-            const baseY = r * stepY + jitterY;
-
-            points.push({
-              baseX,
-              baseY,
-              x: baseX,
-              y: baseY,
-              vx: 0,
-              vy: 0,
-              phase: Math.random() * Math.PI * 2,
-              speed: 0.75 + Math.random() * 0.75,
-            });
-          }
-        }
-
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const i1 = r * (cols + 1) + c;
-            const i2 = i1 + 1;
-            const i3 = (r + 1) * (cols + 1) + c;
-            const i4 = i3 + 1;
-
-            const shrinkVal = isShards ? 0.74 + Math.random() * 0.14 : 1;
-            const skipSome = isShards && Math.random() < 0.18;
-
-            if ((r + c) % 2 === 0) {
-              polygons.push({ indices: [i1, i2, i3], colorSeed: Math.random(), shrink: shrinkVal });
-              if (!skipSome) {
-                polygons.push({ indices: [i2, i4, i3], colorSeed: Math.random(), shrink: shrinkVal });
-              }
-            } else {
-              polygons.push({ indices: [i1, i4, i3], colorSeed: Math.random(), shrink: shrinkVal });
-              if (!skipSome) {
-                polygons.push({ indices: [i1, i2, i4], colorSeed: Math.random(), shrink: shrinkVal });
-              }
+          } else {
+            polygons.push({ indices: [i1, i4, i3], colorSeed: Math.random(), shrink: shrinkVal });
+            if (!skipSome) {
+              polygons.push({ indices: [i1, i2, i4], colorSeed: Math.random(), shrink: shrinkVal });
             }
           }
         }
       }
+    }
 
-      pointsRef.current = points;
-      polygonsRef.current = polygons;
+    pointsRef.current = points;
+    polygonsRef.current = polygons;
 
-      publishCanvasTelemetry({
-        fps: pausedRef.current ? 0 : 60,
-        vertexCount: points.length,
-        polygonCount: polygons.length || points.length,
-        paused: pausedRef.current,
-        ecoActive: curDensity === "low",
-      });
-    },
-    []
-  );
-
-  // Re-init geometry when mode, density, or reset changes
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    initGeometry(canvas.width, canvas.height);
-  }, [mode, density, resetSignal, initGeometry]);
-
-  // Re-init 3D rain shapes only when amount, shape type, or reset changes (keeps size/style smooth in-place!)
-  const rainAmount = rainConfig.amount;
-  const rainShape = rainConfig.shape;
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    initRain(canvas.width, canvas.height, {
-      ...rainConfigRef.current,
-      amount: rainAmount,
-      shape: rainShape,
+    publishCanvasTelemetry({
+      fps: pausedRef.current ? 0 : 60,
+      vertexCount: points.length,
+      polygonCount: polygons.length || points.length,
+      paused: pausedRef.current,
+      ecoActive: tier === "eco",
     });
-  }, [rainAmount, rainShape, resetSignal, initRain]);
+  }, []);
 
-  // Main optimized render loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    initGeometry(canvas.width, canvas.height, tierRef.current);
+  }, [mode, resetSignal, initGeometry]);
+
+  // Main optimized render loop with automatic silent performance scaling
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -599,33 +583,42 @@ export default function LowPolyCanvas({
     let height = (canvas.height = window.innerHeight);
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
-    initGeometry(width, height);
-    initRain(width, height, rainConfigRef.current);
+    // Automatic hardware tier selection (zero manual controls needed!)
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const isLowSpec = width < 768 || cores <= 4;
+    tierRef.current = isLowSpec ? "eco" : "standard";
 
-    const spawnClickEffect = (cx: number, cy: number, celebratory: boolean) => {
-      const fx = clickFxRef.current;
-      if (fx === "off") return;
+    initGeometry(width, height, tierRef.current);
+    initRain(width, height, tierRef.current);
 
-      // Always add expanding neon shockwave ring
+    const spawnBurst = (cx: number, cy: number, celebratory: boolean) => {
       ringsRef.current.push({
         x: cx,
         y: cy,
         radius: 10,
         maxRadius: celebratory ? 460 : 320,
         alpha: 0.78,
-        hueShift: celebratory ? 60 : 0,
+        hueShift: celebratory ? 65 : 0,
       });
 
-      // Blast nearby falling 3D shapes outward + spin them!
+      // Blast nearby falling 3D shapes (and detect direct hit on Rare Easter Egg crystal!)
+      let hitRare = false;
       const rain = rainRef.current;
       for (let i = 0; i < rain.length; i++) {
         const s = rain[i];
         const dx = s.x - cx;
         const dy = s.y - cy;
         const distSq = dx * dx + dy * dy;
+        const hitRadius = s.baseScale * s.z * 1.4;
+        if (s.pattern === "rare" && distSq < hitRadius * hitRadius) {
+          hitRare = true;
+          // Respawn this rare crystal up top after jackpot burst!
+          rain[i] = createRainShape(width, -80, false);
+          continue;
+        }
         if (distSq < 280 * 280 && distSq > 1) {
           const dist = Math.sqrt(distSq);
-          const impulse = (1 - dist / 280) * (celebratory ? 260 : 185);
+          const impulse = (1 - dist / 280) * (celebratory ? 270 : 190);
           s.vx += (dx / dist) * impulse;
           s.vy += (dy / dist) * impulse * 0.65;
           s.vrx += (Math.random() - 0.5) * 4.5;
@@ -633,9 +626,11 @@ export default function LowPolyCanvas({
         }
       }
 
-      // Push nearby mesh vertices immediately
+      const superBurst = celebratory || hitRare;
+
+      // Push nearby mesh vertices
       const pts = pointsRef.current;
-      const blastR = celebratory ? 300 : 220;
+      const blastR = superBurst ? 310 : 220;
       const blastRSq = blastR * blastR;
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
@@ -644,36 +639,35 @@ export default function LowPolyCanvas({
         const distSq = dx * dx + dy * dy;
         if (distSq < blastRSq && distSq > 1) {
           const dist = Math.sqrt(distSq);
-          const force = (1 - dist / blastR) * (celebratory ? 280 : 190);
+          const force = (1 - dist / blastR) * (superBurst ? 290 : 195);
           p.vx += (dx / dist) * force;
           p.vy += (dy / dist) * force;
         }
       }
 
-      // Spawn glowing low-poly burst sparks!
-      if (fx === "burst" || celebratory) {
-        const count = celebratory ? 28 : 16;
-        const baseHue = liveColorRef.current.hueBase;
-        for (let i = 0; i < count; i++) {
-          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-          const speed = (celebratory ? 110 : 75) + Math.random() * (celebratory ? 240 : 165);
-          burstsRef.current.push({
-            x: cx,
-            y: cy,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - (celebratory ? 45 : 20),
-            size: 4 + Math.random() * 6,
-            angle: Math.random() * Math.PI * 2,
-            vAngle: (Math.random() - 0.5) * 8,
-            life: 0,
-            maxLife: 0.65 + Math.random() * 0.45,
-            hue: celebratory ? (baseHue + i * 24) % 360 : (baseHue + (Math.random() - 0.5) * 55 + 360) % 360,
-          });
-        }
-        // Cap particles for constant 60fps
-        if (burstsRef.current.length > 90) {
-          burstsRef.current = burstsRef.current.slice(-90);
-        }
+      // Low-poly prism burst particles
+      const count = superBurst ? 28 : 16;
+      const baseHue = liveColorRef.current.hueBase;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = (superBurst ? 115 : 75) + Math.random() * (superBurst ? 245 : 165);
+        burstsRef.current.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (superBurst ? 50 : 22),
+          size: 4.5 + Math.random() * 6,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 8,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.45,
+          hue: superBurst
+            ? (baseHue + i * 24) % 360
+            : (baseHue + (Math.random() - 0.5) * 55 + 360) % 360,
+        });
+      }
+      if (burstsRef.current.length > 90) {
+        burstsRef.current = burstsRef.current.slice(-90);
       }
     };
 
@@ -688,9 +682,10 @@ export default function LowPolyCanvas({
         if (!canvas) return;
         width = canvas.width = window.innerWidth;
         height = canvas.height = window.innerHeight;
-        initGeometry(width, height);
-        initRain(width, height, rainConfigRef.current);
-      }, 120);
+        if (width < 768) tierRef.current = "eco";
+        initGeometry(width, height, tierRef.current);
+        initRain(width, height, tierRef.current);
+      }, 140);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -718,12 +713,19 @@ export default function LowPolyCanvas({
 
     const handleClick = (e: MouseEvent) => {
       if (isInteractiveControl(e.target)) return;
-      spawnClickEffect(e.clientX, e.clientY, false);
+      spawnBurst(e.clientX, e.clientY, false);
     };
 
     const handleDblClick = (e: MouseEvent) => {
       if (isInteractiveControl(e.target)) return;
-      spawnClickEffect(e.clientX, e.clientY, true);
+      spawnBurst(e.clientX, e.clientY, true);
+    };
+
+    const handleAvatarBurst = (e: Event) => {
+      const detail = (e as CustomEvent<{ x: number; y: number; celebratory?: boolean }>).detail;
+      if (detail) {
+        spawnBurst(detail.x, detail.y, Boolean(detail.celebratory));
+      }
     };
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
@@ -734,6 +736,7 @@ export default function LowPolyCanvas({
     };
 
     window.addEventListener("resize", handleResize, { passive: true });
+    window.addEventListener("canvas-avatar-burst", handleAvatarBurst);
     if (interactive) {
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
       window.addEventListener("pointerdown", handlePointerDown, { passive: true });
@@ -750,7 +753,6 @@ export default function LowPolyCanvas({
     let lastAccentSync = lastTime;
     let dynamicHue = liveColorRef.current.hueBase;
     let lowFpsStreak = 0;
-    let autoEcoNotified = false;
     let hidden = document.visibilityState === "hidden";
 
     const handleVisibility = () => {
@@ -763,14 +765,86 @@ export default function LowPolyCanvas({
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    // 3D Falling Polyhedra Renderer (supports size, shape, wireframe OR Z-sorted translucent faces!)
-    const draw3DRain = (dt: number, lc: LiveColorState, isPaused: boolean) => {
-      const cfg = rainConfigRef.current;
-      if (!cfg.enabled) return;
+    // Helper: draw one 3D polyhedron with custom scale & visual pattern
+    const projectAndDrawPoly = (
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      rz: number,
+      scale: number,
+      kind: PolyKind,
+      cr: number,
+      cg: number,
+      cb: number,
+      fillFaces: boolean,
+      dashed: boolean,
+      edgeAlpha: number,
+      lineW: number
+    ) => {
+      const verts = POLY_VERTS[kind];
+      const edges = POLY_EDGES[kind];
+      const faces = POLY_FACES[kind];
+      const cosX = Math.cos(rx), sinX = Math.sin(rx);
+      const cosY = Math.cos(ry), sinY = Math.sin(ry);
+      const cosZ = Math.cos(rz), sinZ = Math.sin(rz);
 
+      const projX: number[] = new Array(verts.length);
+      const projY: number[] = new Array(verts.length);
+      const rotZ: number[] = new Array(verts.length);
+
+      for (let v = 0; v < verts.length; v++) {
+        const [vx, vy, vz] = verts[v];
+        const y1 = vy * cosX - vz * sinX;
+        const z1 = vy * sinX + vz * cosX;
+        const x2 = vx * cosY + z1 * sinY;
+        const z2 = -vx * sinY + z1 * cosY;
+        const x3 = x2 * cosZ - y1 * sinZ;
+        const y3 = x2 * sinZ + y1 * cosZ;
+        const pScale = 3.4 / (3.4 + z2 * 0.42);
+        projX[v] = cx + x3 * scale * pScale;
+        projY[v] = cy + y3 * scale * pScale;
+        rotZ[v] = z2;
+      }
+
+      if (fillFaces && !wireframeRef.current) {
+        const sortedFaces = faces
+          .map((f) => {
+            let avgZ = 0;
+            for (let k = 0; k < f.length; k++) avgZ += rotZ[f[k]];
+            return { f, avgZ: avgZ / f.length };
+          })
+          .sort((a, b) => a.avgZ - b.avgZ);
+
+        for (let fi = 0; fi < sortedFaces.length; fi++) {
+          const { f, avgZ } = sortedFaces[fi];
+          const shade = Math.max(0.06, Math.min(0.3, 0.14 + avgZ * 0.11));
+          ctx.fillStyle = `rgba(${cr},${cg},${cb},${shade.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(projX[f[0]], projY[f[0]]);
+          for (let k = 1; k < f.length; k++) {
+            ctx.lineTo(projX[f[k]], projY[f[k]]);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      if (dashed) ctx.setLineDash([4, 4]);
+      ctx.lineWidth = lineW;
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${edgeAlpha.toFixed(2)})`;
+      ctx.beginPath();
+      for (let e = 0; e < edges.length; e++) {
+        const [a, b] = edges[e];
+        ctx.moveTo(projX[a], projY[a]);
+        ctx.lineTo(projX[b], projY[b]);
+      }
+      ctx.stroke();
+      if (dashed) ctx.setLineDash([]);
+    };
+
+    const drawMixed3DRain = (dt: number, lc: LiveColorState, isPaused: boolean) => {
       const shapes = rainRef.current;
-      const sizeMult = cfg.size === "sm" ? 0.65 : cfg.size === "lg" ? 1.48 : 1.05;
-      const isFilled = cfg.style === "filled" && !wireframeRef.current;
       const r1 = lc.strokeRgb[0] | 0;
       const g1 = lc.strokeRgb[1] | 0;
       const b1 = lc.strokeRgb[2] | 0;
@@ -782,21 +856,19 @@ export default function LowPolyCanvas({
       for (let i = 0; i < shapes.length; i++) {
         const s = shapes[i];
         if (!isPaused) {
-          // Gentle gravity pull when holding pointer down
           if (mouse.down) {
             const dx = mouse.x - s.x;
             const dy = mouse.y - s.y;
             const dSq = dx * dx + dy * dy;
             if (dSq < 340 * 340 && dSq > 400) {
               const d = Math.sqrt(dSq);
-              s.vx += (dx / d) * 180 * dt;
-              s.vy += (dy / d) * 180 * dt;
+              s.vx += (dx / d) * 185 * dt;
+              s.vy += (dy / d) * 185 * dt;
             }
           }
 
-          // Smoothly relax velocities back toward gentle downward drift
           s.vx *= Math.pow(0.96, dt * 60);
-          s.vy = lerp(s.vy, 22 + s.z * 16, Math.min(1, dt * 1.4));
+          s.vy = lerp(s.vy, 20 + s.z * 16, Math.min(1, dt * 1.4));
           s.vrx = lerp(s.vrx, Math.sign(s.vrx || 1) * 0.55, Math.min(1, dt * 1.2));
           s.vry = lerp(s.vry, Math.sign(s.vry || 1) * 0.55, Math.min(1, dt * 1.2));
 
@@ -805,12 +877,13 @@ export default function LowPolyCanvas({
           s.rx += s.vrx * dt;
           s.ry += s.vry * dt;
           s.rz += s.vrz * dt;
+          if (s.pattern === "rare") s.rareHue = (s.rareHue + dt * 95) % 360;
 
-          const pad = 90;
+          const pad = 95;
           if (s.y > height + pad) {
-            s.y = -pad;
-            s.x = Math.random() * width;
-            s.vx = (Math.random() - 0.5) * 10;
+            // Respawn with a fresh randomized mix & pattern (chance of rare Easter egg!)
+            shapes[i] = createRainShape(width, -pad, false);
+            continue;
           } else if (s.y < -pad * 1.5) {
             s.y = height + pad * 0.5;
           }
@@ -818,71 +891,48 @@ export default function LowPolyCanvas({
           else if (s.x > width + pad) s.x = -pad * 0.8;
         }
 
-        const verts = POLY_VERTS[s.kind];
-        const edges = POLY_EDGES[s.kind];
-        const faces = POLY_FACES[s.kind];
-        const cosX = Math.cos(s.rx), sinX = Math.sin(s.rx);
-        const cosY = Math.cos(s.ry), sinY = Math.sin(s.ry);
-        const cosZ = Math.cos(s.rz), sinZ = Math.sin(s.rz);
-        const scale = s.baseScale * s.z * sizeMult;
+        const scale = s.baseScale * s.z;
+        const edgeAlpha = Math.min(0.92, 0.44 + s.z * 0.34);
+        const lineW = s.z > 1.05 ? 1.5 : 1.15;
 
-        const projX: number[] = new Array(verts.length);
-        const projY: number[] = new Array(verts.length);
-        const rotZ: number[] = new Array(verts.length);
-
-        for (let v = 0; v < verts.length; v++) {
-          const [vx, vy, vz] = verts[v];
-          const y1 = vy * cosX - vz * sinX;
-          const z1 = vy * sinX + vz * cosX;
-          const x2 = vx * cosY + z1 * sinY;
-          const z2 = -vx * sinY + z1 * cosY;
-          const x3 = x2 * cosZ - y1 * sinZ;
-          const y3 = x2 * sinZ + y1 * cosZ;
-          const pScale = 3.4 / (3.4 + z2 * 0.42);
-          projX[v] = s.x + x3 * scale * pScale;
-          projY[v] = s.y + y3 * scale * pScale;
-          rotZ[v] = z2;
+        if (s.pattern === "rare") {
+          // Rare Prismatic Easter Egg Crystal: shifting rainbow hue + inner counter-rotating gem!
+          const [rr, rg, rb] = hslToRgb(s.rareHue, 90, 62);
+          const [ir, ig, ib] = hslToRgb((s.rareHue + 120) % 360, 92, 68);
+          projectAndDrawPoly(
+            s.x, s.y, s.rx, s.ry, s.rz, scale, 3,
+            rr, rg, rb, true, false, 0.92, 1.65
+          );
+          projectAndDrawPoly(
+            s.x, s.y, -s.rx * 1.6, -s.ry * 1.6, s.rz, scale * 0.48, 1,
+            ir, ig, ib, true, false, 0.88, 1.2
+          );
+        } else if (s.pattern === "nested") {
+          // Special Nested Pattern: outer cube shell + glowing inner spinning diamond!
+          const cr = s.tintAlt ? r2 : r1;
+          const cg = s.tintAlt ? g2 : g1;
+          const cb = s.tintAlt ? b2 : b1;
+          projectAndDrawPoly(
+            s.x, s.y, s.rx, s.ry, s.rz, scale, 2,
+            cr, cg, cb, false, false, edgeAlpha * 0.85, lineW
+          );
+          projectAndDrawPoly(
+            s.x, s.y, -s.rx * 1.5, s.ry * 1.5, -s.rz, scale * 0.48, 1,
+            r2, g2, b2, true, false, Math.min(0.95, edgeAlpha + 0.15), 1.15
+          );
+        } else {
+          const cr = s.tintAlt ? r2 : r1;
+          const cg = s.tintAlt ? g2 : g1;
+          const cb = s.tintAlt ? b2 : b1;
+          projectAndDrawPoly(
+            s.x, s.y, s.rx, s.ry, s.rz, scale, s.kind,
+            cr, cg, cb,
+            s.pattern === "filled",
+            s.pattern === "dashed",
+            edgeAlpha,
+            lineW
+          );
         }
-
-        const cr = s.tintAlt ? r2 : r1;
-        const cg = s.tintAlt ? g2 : g1;
-        const cb = s.tintAlt ? b2 : b1;
-
-        // Optional translucent low-poly 3D faces (sorted back-to-front by Z)
-        if (isFilled) {
-          const sortedFaces = faces
-            .map((f, fIdx) => {
-              let avgZ = 0;
-              for (let k = 0; k < f.length; k++) avgZ += rotZ[f[k]];
-              return { f, avgZ: avgZ / f.length, fIdx };
-            })
-            .sort((a, b) => a.avgZ - b.avgZ);
-
-          for (let fi = 0; fi < sortedFaces.length; fi++) {
-            const { f, avgZ } = sortedFaces[fi];
-            const shade = Math.max(0.06, Math.min(0.28, 0.14 + avgZ * 0.1));
-            ctx.fillStyle = `rgba(${cr},${cg},${cb},${shade.toFixed(2)})`;
-            ctx.beginPath();
-            ctx.moveTo(projX[f[0]], projY[f[0]]);
-            for (let k = 1; k < f.length; k++) {
-              ctx.lineTo(projX[f[k]], projY[f[k]]);
-            }
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-
-        // Crisp glowing wireframe edges
-        const edgeAlpha = Math.min(0.92, 0.45 + s.z * 0.34);
-        ctx.lineWidth = s.z > 1.05 ? 1.5 : 1.15;
-        ctx.strokeStyle = `rgba(${cr},${cg},${cb},${edgeAlpha.toFixed(2)})`;
-        ctx.beginPath();
-        for (let e = 0; e < edges.length; e++) {
-          const [a, b] = edges[e];
-          ctx.moveTo(projX[a], projY[a]);
-          ctx.lineTo(projX[b], projY[b]);
-        }
-        ctx.stroke();
       }
     };
 
@@ -895,7 +945,7 @@ export default function LowPolyCanvas({
       lastTime = time;
       frameCount++;
 
-      // 1. Telemetry & Auto-Eco Governor
+      // 1. Telemetry & Silent Adaptive Performance Governor
       if (time - lastFpsUpdate >= 1000) {
         const measuredFps = isPaused ? 0 : frameCount;
         publishCanvasTelemetry({
@@ -903,15 +953,17 @@ export default function LowPolyCanvas({
           vertexCount: pointsRef.current.length,
           polygonCount: polygonsRef.current.length || pointsRef.current.length,
           paused: isPaused,
-          ecoActive: densityRef.current === "low",
+          ecoActive: tierRef.current === "eco",
         });
 
-        if (!isPaused && densityRef.current !== "low" && !autoEcoNotified) {
-          if (measuredFps > 0 && measuredFps < 26) {
+        // Silently scale down to eco tier if FPS stays under 34 on slower PCs
+        if (!isPaused && tierRef.current === "standard") {
+          if (measuredFps > 0 && measuredFps < 34) {
             lowFpsStreak++;
-            if (lowFpsStreak >= 3) {
-              autoEcoNotified = true;
-              autoEcoCallbackRef.current?.();
+            if (lowFpsStreak >= 2) {
+              tierRef.current = "eco";
+              initGeometry(width, height, "eco");
+              initRain(width, height, "eco");
             }
           } else {
             lowFpsStreak = 0;
@@ -978,7 +1030,6 @@ export default function LowPolyCanvas({
         ctx.clearRect(0, 0, width, height);
       }
 
-      // Dynamic Light Source (Mouse -> Mobile Gyro -> Ambient Orbit)
       let lightX: number;
       let lightY: number;
       if (mouse.active) {
@@ -999,7 +1050,6 @@ export default function LowPolyCanvas({
       const ag = lc.altRgb[1] | 0;
       const ab = lc.altRgb[2] | 0;
 
-      // GPU-cheap Neon Glow Halo
       if (activeEffects.glow) {
         const gr = lc.glowRgb[0] | 0;
         const gg = lc.glowRgb[1] | 0;
@@ -1021,9 +1071,7 @@ export default function LowPolyCanvas({
         !isDynamicFlow && curPalette === "aurora" ? Math.sin(timeSec * 0.45) * 45 : 0;
       const glowBoost = activeEffects.glow ? 0.25 : 0;
 
-      // ============================================================
-      // MODE A: PURE AI NEURAL NETWORK (NO TRIANGLE GRID!)
-      // ============================================================
+      // MODE A: PURE AI NEURAL NETWORK
       if (curMode === "neural") {
         const linkDist = width < 768 ? 145 : 190;
         const linkDistSq = linkDist * linkDist;
@@ -1055,7 +1103,6 @@ export default function LowPolyCanvas({
           }
         }
 
-        // Draw glowing synaptic axons + spawn electrical pulses
         ctx.lineWidth = isWire ? 1.2 : 1.0;
         for (let i = 0; i < points.length; i++) {
           const pi = points[i];
@@ -1079,7 +1126,6 @@ export default function LowPolyCanvas({
               ctx.lineTo(pj.x, pj.y);
               ctx.stroke();
 
-              // Randomly spawn live firing synapse pulse
               if (!isPaused && pulsesRef.current.length < 18 && Math.random() < 0.0025) {
                 pulsesRef.current.push({
                   fromIdx: i,
@@ -1092,7 +1138,6 @@ export default function LowPolyCanvas({
           }
         }
 
-        // Draw live traveling electrical signal packets
         const nextPulses: SignalPulse[] = [];
         for (let i = 0; i < pulsesRef.current.length; i++) {
           const pulse = pulsesRef.current[i];
@@ -1100,29 +1145,24 @@ export default function LowPolyCanvas({
           if (pulse.t < 1 && points[pulse.fromIdx] && points[pulse.toIdx]) {
             const a = points[pulse.fromIdx];
             const b = points[pulse.toIdx];
-            const px = a.x + (b.x - a.x) * pulse.t;
-            const py = a.y + (b.y - a.y) * pulse.t;
             ctx.fillStyle = `rgba(${ar},${ag},${ab},0.95)`;
             ctx.beginPath();
-            ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+            ctx.arc(a.x + (b.x - a.x) * pulse.t, a.y + (b.y - a.y) * pulse.t, 2.8, 0, Math.PI * 2);
             ctx.fill();
             nextPulses.push(pulse);
           }
         }
         pulsesRef.current = nextPulses;
 
-        // Draw glowing neural nodes
         for (let i = 0; i < points.length; i++) {
           const p = points[i];
           const light = Math.max(0, 1 - Math.hypot(p.x - lightX, p.y - lightY) * invMaxLight);
           const r = (p.nodeSize ?? 3) * (doPulse ? pulseScale : 1) * (0.9 + light * 0.55);
-          // Outer halo ring
           ctx.strokeStyle = `rgba(${ar},${ag},${ab},${(0.2 + light * 0.5).toFixed(2)})`;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(p.x, p.y, r + 3.5, 0, Math.PI * 2);
           ctx.stroke();
-          // Core neuron
           ctx.fillStyle = `rgba(${sr},${sg},${sb},${(0.55 + light * 0.45).toFixed(2)})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -1130,9 +1170,7 @@ export default function LowPolyCanvas({
         }
       }
 
-      // ============================================================
-      // MODE B: FLOWING 3D ENERGY WAVE RIBBONS (NO TRIANGLE GRID!)
-      // ============================================================
+      // MODE B: FLOWING 3D ENERGY WAVE RIBBONS
       else if (curMode === "quantum") {
         const stride = points[0]?.angle ?? 27;
         const ribbonCount = stride > 0 ? Math.floor(points.length / stride) : 0;
@@ -1153,7 +1191,6 @@ export default function LowPolyCanvas({
               Math.sin(p.baseX * freq + timeSec * speed + r * 0.8) * waveAmp +
               Math.cos(p.baseX * freq * 0.55 - timeSec * (speed * 0.7)) * (waveAmp * 0.45);
 
-            // Cursor magnetic wave swell
             if (mouse.active) {
               const dx = p.baseX - mouse.x;
               const dy = waveY - mouse.y;
@@ -1176,14 +1213,12 @@ export default function LowPolyCanvas({
             else ctx.lineTo(drawX, drawY);
           }
 
-          // Luminous wave stroke
           const hue = (lc.hueBase + depthRatio * 55 + auroraShift) % 360;
           const strokeAlpha = 0.34 + depthRatio * 0.48 + glowBoost * 0.2;
           ctx.lineWidth = isWire ? 1.4 : 1.8 + depthRatio * 1.1;
           ctx.strokeStyle = `hsla(${hue | 0}, 82%, 58%, ${Math.min(0.95, strokeAlpha).toFixed(2)})`;
           ctx.stroke();
 
-          // Soft translucent gradient fill below ribbon (if not wireframe)
           if (!isWire) {
             const lastPt = points[start + stride - 1];
             const firstPt = points[start];
@@ -1198,9 +1233,7 @@ export default function LowPolyCanvas({
         }
       }
 
-      // ============================================================
-      // MODES C/D/E/F: CORE LOW-POLY | HONEYCOMB | CRYSTAL SHARDS | VORTEX
-      // ============================================================
+      // MODES C/D/E/F: LOW-POLY | HONEYCOMB | CRYSTAL SHARDS | VORTEX
       else {
         if (!isPaused) {
           const maxDist = curMode === "shards" ? 190 : 220;
@@ -1244,14 +1277,13 @@ export default function LowPolyCanvas({
 
             let mfx = 0;
             let mfy = 0;
-
             if (mouse.active) {
               const dx = p.x - mouse.x;
               const dy = p.y - mouse.y;
               const distSq = dx * dx + dy * dy;
               if (distSq < maxDistSq && distSq > 1) {
                 const dist = Math.sqrt(distSq);
-                const dir = mouse.down ? -1.4 : 1; // Hold = gravity pull, hover = gentle push!
+                const dir = mouse.down ? -1.4 : 1;
                 const force = (1 - dist / maxDist) * 38 * dir;
                 mfx = (dx / dist) * force;
                 mfy = (dy / dist) * force;
@@ -1293,7 +1325,6 @@ export default function LowPolyCanvas({
           const dyL = cy - lightY;
           const light = Math.max(0, 1 - Math.sqrt(dxL * dxL + dyL * dyL) * invMaxLight);
 
-          // Shards mode shrinks each crystal around its centroid -> distinct floating crystal islands!
           const shardScale = (poly.shrink ?? 1) * (doPulse ? pulseScale : 1);
           const facetScale = isShards ? shardScale : doPulse ? pulseScale : 1;
 
@@ -1312,11 +1343,9 @@ export default function LowPolyCanvas({
           ctx.closePath();
 
           if (!isWire) {
-            // Directional specular glint makes low-poly facets pop!
-            const facetAngleGlint =
-              isShards
-                ? Math.pow(light, 1.5) * 28
-                : Math.max(0, (dxL * 0.0005 - dyL * 0.0005) * 14);
+            const facetAngleGlint = isShards
+              ? Math.pow(light, 1.5) * 28
+              : Math.max(0, (dxL * 0.0005 - dyL * 0.0005) * 14);
             const hue =
               (lc.hueBase +
                 poly.colorSeed * (isShards ? lc.hueSpread * 1.4 : lc.hueSpread) +
@@ -1326,9 +1355,14 @@ export default function LowPolyCanvas({
             const sat = (lc.satBase + light * lc.satLightBoost + (isShards ? 14 : 0)) | 0;
             const lum = Math.min(
               62,
-              Math.max(5, (6 + poly.colorSeed * 7 + light * (25 + glowBoost * 28) + facetAngleGlint) | 0)
+              Math.max(
+                5,
+                (6 + poly.colorSeed * 7 + light * (25 + glowBoost * 28) + facetAngleGlint) | 0
+              )
             );
-            const alpha = isShards ? (0.35 + light * 0.52).toFixed(2) : (0.42 + light * 0.44).toFixed(2);
+            const alpha = isShards
+              ? (0.35 + light * 0.52).toFixed(2)
+              : (0.42 + light * 0.44).toFixed(2);
             ctx.fillStyle = `hsla(${hue | 0},${sat}%,${lum}%,${alpha})`;
             ctx.fill();
           }
@@ -1341,7 +1375,6 @@ export default function LowPolyCanvas({
           ctx.strokeStyle = `rgba(${sr},${sg},${sb},${strokeAlpha.toFixed(2)})`;
           ctx.stroke();
 
-          // Honeycomb inner glowing concentric mini-hex + core dot!
           if (isHex && light > 0.2) {
             ctx.beginPath();
             for (let k = 0; k < len; k++) {
@@ -1357,7 +1390,6 @@ export default function LowPolyCanvas({
           }
         }
 
-        // Vortex glowing core singularity
         if (isVortex) {
           const coreGrad = ctx.createRadialGradient(
             width * 0.5,
@@ -1377,25 +1409,21 @@ export default function LowPolyCanvas({
         }
       }
 
-      // ============================================================
-      // LAYER 2: CUSTOMIZABLE 3D FALLING POLYHEDRA
-      // ============================================================
-      draw3DRain(dt, lc, isPaused);
+      // LAYER 2: MIXED & RARE EASTER EGG 3D FALLING POLYHEDRA
+      drawMixed3DRain(dt, lc, isPaused);
 
-      // ============================================================
-      // LAYER 3: INTERACTIVE CLICK SHOCKWAVES & LOW-POLY COLOR BURSTS
-      // ============================================================
+      // LAYER 3: INTERACTIVE CLICK SHOCKWAVES & COLOR BURST SPARKS
       if (ringsRef.current.length > 0) {
         const nextRings: ShockRing[] = [];
         for (let i = 0; i < ringsRef.current.length; i++) {
           const ring = ringsRef.current[i];
           if (!isPaused) {
             ring.radius += 540 * dt;
-            ring.alpha = Math.max(0, 1 - ring.radius / ring.maxRadius) * 0.65;
+            ring.alpha = Math.max(0, 1 - ring.radius / ring.maxRadius) * 0.68;
           }
           if (ring.radius < ring.maxRadius && ring.alpha > 0.01) {
             const hue = (lc.hueBase + ring.hueShift) % 360;
-            ctx.strokeStyle = `hsla(${hue | 0}, 85%, 62%, ${ring.alpha.toFixed(2)})`;
+            ctx.strokeStyle = `hsla(${hue | 0}, 86%, 62%, ${ring.alpha.toFixed(2)})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
@@ -1414,7 +1442,7 @@ export default function LowPolyCanvas({
             b.life += dt;
             b.x += b.vx * dt;
             b.y += b.vy * dt;
-            b.vy += 170 * dt; // subtle gravity arc
+            b.vy += 170 * dt;
             b.vx *= 0.97;
             b.angle += b.vAngle * dt;
           }
@@ -1423,7 +1451,7 @@ export default function LowPolyCanvas({
             ctx.save();
             ctx.translate(b.x, b.y);
             ctx.rotate(b.angle);
-            ctx.fillStyle = `hsla(${b.hue | 0}, 88%, 62%, ${(alpha * 0.88).toFixed(2)})`;
+            ctx.fillStyle = `hsla(${b.hue | 0}, 88%, 62%, ${(alpha * 0.9).toFixed(2)})`;
             ctx.beginPath();
             ctx.moveTo(0, -b.size);
             ctx.lineTo(b.size * 0.86, b.size * 0.65);
@@ -1443,6 +1471,7 @@ export default function LowPolyCanvas({
     return () => {
       if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("canvas-avatar-burst", handleAvatarBurst);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (interactive) {
         window.removeEventListener("pointermove", handlePointerMove);
@@ -1455,7 +1484,7 @@ export default function LowPolyCanvas({
       }
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [initGeometry, initRain, interactive]);
+  }, [initGeometry, initRain, createRainShape, interactive]);
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden">

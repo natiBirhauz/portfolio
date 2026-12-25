@@ -85,6 +85,30 @@ body {
   border-color: rgba(var(--accent-rgb), 0.48) !important;
 }
 
+/* Mouse-tracking cursor sheen on project cards */
+.card-spotlight {
+  position: relative;
+}
+
+.card-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--accent-rgb), 0.13),
+    transparent 62%
+  );
+}
+
+.card-spotlight:hover::before {
+  opacity: 1;
+}
+
 /* CanvasUI Landing Rails */
 .landing-rail {
   width: 1px;

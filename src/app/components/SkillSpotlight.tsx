@@ -72,7 +72,81 @@ export default function SkillSpotlight() {
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  // Mobile layout: clean card switcher with Left/Right arrows & dots
+  // Single cohesive Apple/Linear-style Navigation Pill (bare subtle chevrons + dots)
+  const renderNavPill = (wrapLoop = false) => {
+    const canPrev = wrapLoop || activeIdx > 0;
+    const canNext = wrapLoop || activeIdx < n - 1;
+    const handlePrev = () =>
+      wrapLoop ? setMobileIdx((i) => (i - 1 + n) % n) : goToCard(activeIdx - 1);
+    const handleNext = () =>
+      wrapLoop ? setMobileIdx((i) => (i + 1) % n) : goToCard(activeIdx + 1);
+
+    return (
+      <div className="flex justify-center shrink-0" dir="ltr">
+        <div className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-zinc-950/75 px-3 py-1.5 backdrop-blur-md shadow-lg">
+          <button
+            type="button"
+            onClick={handlePrev}
+            disabled={!canPrev}
+            aria-label={t.skillsSection.prev}
+            className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+              canPrev
+                ? "text-zinc-300 hover:bg-white/10 hover:text-white active:scale-90 cursor-pointer"
+                : "text-zinc-700 cursor-default"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {items.map((_, i) => {
+              const active = i === activeIdx;
+              const c = CARD_COLORS[i % CARD_COLORS.length];
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Card ${i + 1}`}
+                  onClick={() => goToCard(i)}
+                  className="cursor-pointer py-1"
+                >
+                  <motion.div
+                    animate={{ width: active ? 24 : 7, opacity: active ? 1 : 0.35 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    className="rounded-full h-[5px]"
+                    style={{
+                      background: active
+                        ? `linear-gradient(90deg, ${c.from}, ${c.to})`
+                        : "rgba(255,255,255,0.28)",
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            disabled={!canNext}
+            aria-label={t.skillsSection.next}
+            className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+              canNext
+                ? "text-zinc-300 hover:bg-white/10 hover:text-white active:scale-90 cursor-pointer"
+                : "text-zinc-700 cursor-default"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   if (isMobile) {
     const activeItem = items[mobileIdx];
     const activeColors = CARD_COLORS[mobileIdx % CARD_COLORS.length];
@@ -127,64 +201,18 @@ export default function SkillSpotlight() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Mobile Left/Right Controls */}
-          <div className="mt-5 flex items-center justify-between gap-3" dir="ltr">
-            <button
-              type="button"
-              onClick={() => setMobileIdx((i) => (i - 1 + n) % n)}
-              aria-label="Previous card"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-zinc-950/85 text-zinc-200 active:scale-95 cursor-pointer"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2">
-              {items.map((_, i) => {
-                const active = i === mobileIdx;
-                const c = CARD_COLORS[i % CARD_COLORS.length];
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-label={`Card ${i + 1}`}
-                    onClick={() => setMobileIdx(i)}
-                    className="h-2 rounded-full transition-all cursor-pointer"
-                    style={{
-                      width: active ? 24 : 8,
-                      background: active
-                        ? `linear-gradient(90deg, ${c.from}, ${c.to})`
-                        : "rgba(255,255,255,0.22)",
-                    }}
-                  />
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setMobileIdx((i) => (i + 1) % n)}
-              aria-label="Next card"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-zinc-950/85 text-zinc-200 active:scale-95 cursor-pointer"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
-              </svg>
-            </button>
-          </div>
+          <div className="mt-5">{renderNavPill(true)}</div>
         </div>
       </section>
     );
   }
 
-  // Desktop layout: smooth spotlight carousel + direct Left & Right arrow buttons!
   return (
     <section
       id="skills-section"
       ref={sectionRef}
       className="relative z-10 canvas-section-divider pt-16"
-      style={{ minHeight: "260vh" }}
+      style={{ minHeight: "250vh" }}
     >
       <span className="canvas-crosshair -top-[6px] left-8" />
       <span className="canvas-crosshair -top-[6px] right-8" />
@@ -202,57 +230,25 @@ export default function SkillSpotlight() {
           </p>
         </div>
 
-        {/* Carousel Track with Left / Right Arrows */}
+        {/* Clean Carousel Track — Peeking Neighbor Cards Have Embedded Subtle Edge Chevrons */}
         <div className="relative w-full shrink-0" style={{ height: 270 }}>
-          {/* Visual Left Arrow (moves to previous card on the left) */}
-          <button
-            type="button"
-            onClick={() => goToCard(activeIdx - 1)}
-            disabled={activeIdx <= 0}
-            aria-label={t.skillsSection.prev}
-            className={`absolute left-4 lg:left-10 top-1/2 -translate-y-1/2 z-[120] flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-all ${
-              activeIdx <= 0
-                ? "border-white/5 bg-zinc-950/40 text-zinc-600 cursor-not-allowed"
-                : "border-white/15 bg-zinc-950/85 text-zinc-200 accent-hover-border hover:text-white hover:scale-105 active:scale-95 cursor-pointer shadow-xl"
-            }`}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-
-          {/* Visual Right Arrow (moves to next card on the right) */}
-          <button
-            type="button"
-            onClick={() => goToCard(activeIdx + 1)}
-            disabled={activeIdx >= n - 1}
-            aria-label={t.skillsSection.next}
-            className={`absolute right-4 lg:right-10 top-1/2 -translate-y-1/2 z-[120] flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-all ${
-              activeIdx >= n - 1
-                ? "border-white/5 bg-zinc-950/40 text-zinc-600 cursor-not-allowed"
-                : "border-white/15 bg-zinc-950/85 text-zinc-200 accent-hover-border hover:text-white hover:scale-105 active:scale-95 cursor-pointer shadow-xl"
-            }`}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-
           {items.map((item, i) => {
             const centerAt = n > 1 ? i / (n - 1) : 0;
             const dist = (progress - centerAt) * (n - 1);
             const tx = -dist * 38;
-            const scale = Math.max(0.66, 1 - Math.abs(dist) * 0.16);
-            const opacity = Math.max(0.22, 1 - Math.abs(dist) * 0.45);
+            const scale = Math.max(0.68, 1 - Math.abs(dist) * 0.16);
+            const opacity = Math.max(0.24, 1 - Math.abs(dist) * 0.44);
             const zIndex = Math.round(100 - Math.abs(dist) * 25);
             const colors = CARD_COLORS[i % CARD_COLORS.length];
             const isCentered = Math.abs(dist) < 0.35;
+            const isLeftNeighbor = !isCentered && dist > 0.35 && dist < 1.5;
+            const isRightNeighbor = !isCentered && dist < -0.35 && dist > -1.5;
 
             return (
               <div
                 key={i}
                 onClick={() => !isCentered && goToCard(i)}
-                className={`absolute top-0 left-1/2 ${!isCentered ? "cursor-pointer" : ""}`}
+                className={`group absolute top-0 left-1/2 ${!isCentered ? "cursor-pointer" : ""}`}
                 style={{
                   width: "min(560px, 80vw)",
                   transform: `translateX(calc(-50% + ${tx}vw)) scale(${scale})`,
@@ -272,9 +268,13 @@ export default function SkillSpotlight() {
                 )}
 
                 <motion.div
-                  whileHover={isCentered ? { y: -3 } : {}}
+                  whileHover={isCentered ? { y: -3 } : { scale: 1.03 }}
                   transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                  className="relative rounded-3xl overflow-hidden border border-white/12 bg-zinc-950/88 backdrop-blur-md"
+                  className={`relative rounded-3xl overflow-hidden border bg-zinc-950/88 backdrop-blur-md transition-colors ${
+                    isCentered
+                      ? "border-white/14"
+                      : "border-white/8 group-hover:border-white/25"
+                  }`}
                   style={{
                     boxShadow: isCentered
                       ? "0 24px 55px -15px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12)"
@@ -285,6 +285,23 @@ export default function SkillSpotlight() {
                     className="h-[2px] w-full"
                     style={{ background: `linear-gradient(90deg, ${colors.from}, ${colors.to})` }}
                   />
+
+                  {/* Subtle integrated directional cue right inside peeking cards */}
+                  {isLeftNeighbor && (
+                    <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400 opacity-50 transition-all group-hover:opacity-100 group-hover:text-white group-hover:-translate-x-0.5">
+                      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+                      </svg>
+                    </div>
+                  )}
+                  {isRightNeighbor && (
+                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-zinc-400 opacity-50 transition-all group-hover:opacity-100 group-hover:text-white group-hover:translate-x-0.5">
+                      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+                      </svg>
+                    </div>
+                  )}
+
                   <div className="px-8 py-8 md:px-10 md:py-9">
                     <span
                       className="font-mono text-xs font-semibold tracking-widest uppercase mb-2 block"
@@ -305,33 +322,8 @@ export default function SkillSpotlight() {
           })}
         </div>
 
-        {/* Clickable Progress Dots */}
-        <div className="flex justify-center gap-2.5 shrink-0" dir="ltr">
-          {items.map((_, i) => {
-            const active = i === activeIdx;
-            const c = CARD_COLORS[i % CARD_COLORS.length];
-            return (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Jump to card ${i + 1}`}
-                onClick={() => goToCard(i)}
-                className="cursor-pointer py-1"
-              >
-                <motion.div
-                  animate={{ width: active ? 28 : 8, opacity: active ? 1 : 0.35 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  className="rounded-full h-[6px]"
-                  style={{
-                    background: active
-                      ? `linear-gradient(90deg,${c.from},${c.to})`
-                      : "rgba(255,255,255,0.25)",
-                  }}
-                />
-              </button>
-            );
-          })}
-        </div>
+        {/* Sleek Integrated Navigation Pill */}
+        {renderNavPill(false)}
       </div>
     </section>
   );

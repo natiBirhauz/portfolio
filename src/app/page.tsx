@@ -77,6 +77,15 @@ const PROJECTS = [
   },
 ] as const;
 
+const MODE_CYCLE: CanvasAIMode[] = [
+  "core",
+  "neural",
+  "quantum",
+  "hexagons",
+  "shards",
+  "vortex",
+];
+
 const DEFAULT_EFFECTS: CanvasEffects = {
   glow: false,
   motionSmear: false,
@@ -96,10 +105,11 @@ export default function Home() {
   const [resetSignal, setResetSignal] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hero Avatar Interactive Easter Egg state
+  // Hero Avatar Interactive Easter Egg + 3D Flip Portrait state
   const [avatarClicks, setAvatarClicks] = useState(0);
+  const [altAvatar, setAltAvatar] = useState(false);
   const [avatarQuip, setAvatarQuip] = useState<string | null>(null);
-  const [avatarSpinKey, setAvatarSpinKey] = useState(0);
+  const [avatarAnimKey, setAvatarAnimKey] = useState(0);
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
@@ -171,17 +181,16 @@ export default function Home() {
   const handleAvatarClick = () => {
     const nextClicks = avatarClicks + 1;
     setAvatarClicks(nextClicks);
-    setAvatarSpinKey((k) => k + 1);
+    setAvatarAnimKey((k) => k + 1);
 
     const quips = t.hero.avatarQuips;
-    const isFifth = nextClicks % quips.length === 0;
-    const msg = quips[(nextClicks - 1) % quips.length];
-    setAvatarQuip(msg);
+    const step = (nextClicks - 1) % quips.length; // 0, 1, 2, 3, 4
+    setAvatarQuip(quips[step]);
 
     if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
-    avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 2600);
+    avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 3000);
 
-    // Emit glowing low-poly prism burst from the exact center of the avatar!
+    // Emit glowing low-poly prism burst right behind the avatar
     if (avatarBoxRef.current) {
       const rect = avatarBoxRef.current.getBoundingClientRect();
       window.dispatchEvent(
@@ -189,19 +198,40 @@ export default function Home() {
           detail: {
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
-            celebratory: isFifth,
+            celebratory: step === 4,
           },
         })
       );
     }
 
-    // 5th click Easter Egg: cycles to the next color palette!
-    if (isFifth) {
+    // Playful surprises on every click:
+    // Step 0 -> 3D flip to Neon Cyber-AI portrait
+    // Step 1 -> morph background to next geometry world
+    // Step 2 -> 3D flip portrait + switch to next color palette
+    // Step 3 -> morph background geometry again
+    // Step 4 -> flip to Neon Cyber-AI portrait + activate live Dynamic Color Flow + celebratory burst!
+    if (step === 0) {
+      setAltAvatar(true);
+    } else if (step === 1) {
+      setCanvasMode((prev) => {
+        const idx = MODE_CYCLE.indexOf(prev);
+        return MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
+      });
+    } else if (step === 2) {
+      setAltAvatar((v) => !v);
       setDynamicColors(false);
       setCanvasPalette((prev) => {
         const idx = PALETTE_LIST.findIndex((p) => p.id === prev);
         return PALETTE_LIST[(idx + 1) % PALETTE_LIST.length].id;
       });
+    } else if (step === 3) {
+      setCanvasMode((prev) => {
+        const idx = MODE_CYCLE.indexOf(prev);
+        return MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
+      });
+    } else if (step === 4) {
+      setAltAvatar(true);
+      setDynamicColors(true);
     }
   };
 
@@ -296,11 +326,11 @@ export default function Home() {
         >
           <Reveal direction="down" delay={75}>
             <div className="relative group mb-7">
-              {/* Interactive Speech Bubble Easter Egg */}
+              {/* Interactive Speech Bubble */}
               <AnimatePresence>
                 {avatarQuip && (
                   <motion.div
-                    key={avatarSpinKey}
+                    key={avatarAnimKey}
                     initial={{ opacity: 0, y: 10, scale: 0.9 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.92 }}
@@ -318,22 +348,54 @@ export default function Home() {
                 type="button"
                 onClick={handleAvatarClick}
                 aria-label={t.hero.title}
-                key={`btn-${avatarSpinKey}`}
-                initial={avatarSpinKey > 0 ? { scale: 0.92, rotate: -6 } : false}
-                animate={{ scale: 1, rotate: 0 }}
                 whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.93 }}
-                transition={{ type: "spring", stiffness: 360, damping: 16 }}
+                whileTap={{ scale: 0.94 }}
+                transition={{ type: "spring", stiffness: 360, damping: 18 }}
+                style={{ perspective: 900 }}
                 className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden cursor-pointer focus:outline-none"
               >
-                <Image
-                  src="/Picture.png"
-                  alt="נתנאל בירהאוז"
-                  width={208}
-                  height={208}
-                  className="h-full w-full object-cover select-none"
-                  priority
-                />
+                <motion.div
+                  animate={{ rotateY: altAvatar ? 180 : 0 }}
+                  transition={{ type: "spring", stiffness: 220, damping: 22 }}
+                  style={{ transformStyle: "preserve-3d" }}
+                  className="relative h-full w-full"
+                >
+                  {/* Front: Classic Low-Poly Portrait */}
+                  <div
+                    style={{ backfaceVisibility: "hidden" }}
+                    className="absolute inset-0 h-full w-full"
+                  >
+                    <Image
+                      src="/Picture.png"
+                      alt="נתנאל בירהאוז"
+                      width={208}
+                      height={208}
+                      className="h-full w-full object-cover select-none"
+                      priority
+                    />
+                  </div>
+                  {/* Back: Neon Cyber-AI Alternate Portrait */}
+                  <div
+                    style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+                    className="absolute inset-0 h-full w-full"
+                  >
+                    <Image
+                      src="/Picture-alt.jpg"
+                      alt="נתנאל בירהאוז - Neon AI"
+                      width={208}
+                      height={208}
+                      className="h-full w-full object-cover select-none"
+                      priority
+                    />
+                  </div>
+                </motion.div>
+
+                {/* Subtle shimmer cue on hover */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                  <span className="rounded-full bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white/90 backdrop-blur-sm">
+                    ↻
+                  </span>
+                </div>
               </motion.button>
             </div>
           </Reveal>

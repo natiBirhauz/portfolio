@@ -21,10 +21,10 @@ const he = {
     subtitle: "מהנדס AI ומפתח Full-Stack",
     avatarQuips: [
       "היי! נעים להכיר 👋",
-      "כותב קוד מגיל 15 ⚡",
-      "נסה ללחוץ פעמיים על הרקע 😉",
-      "חפש את היהלום הצבעוני הנופל 💎",
-      "מצאת Easter Egg! בוא נחליף צבע 🎉",
+      "נסה להחזיק את העכבר על הרקע — כוח משיכה 🧲",
+      "החלפנו סגנון רקע! נסה גם לחיצה כפולה 😉",
+      "חפש ולחץ על היהלום הצבעוני הנופל 💎",
+      "מצב לילה הופעל — לחץ שוב לעוד הפתעה ✨",
     ],
   },
   bio: {
@@ -146,10 +146,10 @@ const en: Translations = {
     subtitle: "AI Software Engineer & Full-Stack Builder",
     avatarQuips: [
       "Hey! Nice to meet you 👋",
-      "Coding since age 15 ⚡",
-      "Try double-clicking the background 😉",
+      "Hold down on the background for gravity pull 🧲",
+      "New background vibe! Try double-clicking too 😉",
       "Spot & click the rare rainbow crystal 💎",
-      "Easter Egg unlocked! Switching palette 🎉",
+      "Night mode unlocked — click again for more ✨",
     ],
   },
   bio: {

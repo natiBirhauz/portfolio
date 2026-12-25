@@ -177,14 +177,6 @@ export interface ShockRing {
   hueShift: number;
 }
 
-export interface WaterRipple {
-  x: number;
-  y: number;
-  radius: number;
-  maxRadius: number;
-  strength: number;
-}
-
 export interface ShootingComet {
   x: number;
   y: number;
@@ -378,3 +370,4 @@ export function createRainShape(width: number, y: number, forceRare = false): Ra
     rareHue: Math.random() * 360,
   };
 }
+

@@ -11,7 +11,6 @@ import {
   PolyKind,
   PolygonShape,
   SignalPulse,
-  WaterRipple,
 } from "./types";
 
 export function buildWorldGeometry(
@@ -378,7 +377,6 @@ export interface WorldRenderParams {
   polygons: PolygonShape[];
   matrixCols: MatrixColumn[];
   pulses: SignalPulse[];
-  ripples: WaterRipple[];
 }
 
 export function renderWorldLayer(p: WorldRenderParams): SignalPulse[] {
@@ -386,7 +384,6 @@ export function renderWorldLayer(p: WorldRenderParams): SignalPulse[] {
     ctx, mode, tier, width, height, dt, timeSec, scrollY, dampedParallax,
     isPaused, isWire, doPulse, pulseScale, doPixel, auroraShift, glowBoost,
     lightX, lightY, sr, sg, sb, ar, ag, ab, lc, mouse, points, polygons, matrixCols,
-    ripples,
   } = p;
 
   let nextPulses = p.pulses;
@@ -675,20 +672,6 @@ export function renderWorldLayer(p: WorldRenderParams): SignalPulse[] {
           }
         }
 
-        // #13 — Optical Water-Ripple Vertex Wave Bending (zero dark box, silky liquid feel!)
-        for (let r = 0; r < ripples.length; r++) {
-          const rip = ripples[r];
-          const rdx = pt.x - rip.x;
-          const rdy = pt.y - rip.y;
-          const rDist = Math.hypot(rdx, rdy);
-          const band = Math.abs(rDist - rip.radius);
-          if (band < 42 && rDist > 1) {
-            const wave = Math.cos((band / 42) * Math.PI * 0.5) * 18 * rip.strength;
-            mfx += (rdx / rDist) * wave;
-            mfy += (rdy / rDist) * wave;
-          }
-        }
-
         const ax = (targetX + mfx - pt.x) * 8.5;
         const ay = (targetY + mfy - pt.y) * 8.5 - dampedParallax * 2.0;
         pt.vx = (pt.vx + ax * dt) * 0.76;
@@ -782,3 +765,4 @@ export function renderWorldLayer(p: WorldRenderParams): SignalPulse[] {
 
   return nextPulses;
 }
+

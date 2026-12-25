@@ -28,7 +28,6 @@ import {
   ShootingComet,
   SignalPulse,
   TrailSpark,
-  WaterRipple,
 } from "../lib/canvas/types";
 import {
   buildWorldGeometry,
@@ -107,7 +106,6 @@ export default function LowPolyCanvas({
   const pulsesRef = useRef<SignalPulse[]>([]);
   const burstsRef = useRef<BurstParticle[]>([]);
   const ringsRef = useRef<ShockRing[]>([]);
-  const ripplesRef = useRef<WaterRipple[]>([]);
   const cometsRef = useRef<ShootingComet[]>([]);
   const trailRef = useRef<TrailSpark[]>([]);
   const matrixRef = useRef<MatrixColumn[]>([]);
@@ -205,16 +203,6 @@ export default function LowPolyCanvas({
         hueShift: celebratory ? 65 : 0,
       });
 
-      // #13 — Optical Water Ripple wave ring on click!
-      ripplesRef.current.push({
-        x: cx,
-        y: cy,
-        radius: 8,
-        maxRadius: celebratory ? 380 : 270,
-        strength: celebratory ? 1.15 : 0.85,
-      });
-      if (ripplesRef.current.length > 7) ripplesRef.current.shift();
-
       let hitRare = false;
       const rain = rainRef.current;
       for (let i = 0; i < rain.length; i++) {
@@ -311,7 +299,6 @@ export default function LowPolyCanvas({
     let holdStartTime = 0;
     let blackHoleCharge = 0;
     let lastActivityTime = performance.now();
-    let lastRippleTime = 0;
     let isIdleShower = false;
     let idleFade = 0;
 
@@ -324,30 +311,9 @@ export default function LowPolyCanvas({
 
     const handlePointerMove = (e: PointerEvent) => {
       markActive();
-      const prevX = mouseRef.current.x;
-      const prevY = mouseRef.current.y;
       mouseRef.current.x = e.clientX;
       mouseRef.current.y = e.clientY;
       mouseRef.current.active = true;
-
-      // #13 — Gentle optical water ripple wake when gliding across background!
-      const now = performance.now();
-      if (
-        activeGameRef.current === "none" &&
-        !pausedRef.current &&
-        now - lastRippleTime > 260 &&
-        Math.hypot(e.clientX - prevX, e.clientY - prevY) > 26
-      ) {
-        lastRippleTime = now;
-        ripplesRef.current.push({
-          x: e.clientX,
-          y: e.clientY,
-          radius: 6,
-          maxRadius: 155,
-          strength: 0.42,
-        });
-        if (ripplesRef.current.length > 7) ripplesRef.current.shift();
-      }
 
       if (effectsRef.current.cursorTrail && !pausedRef.current) {
         trailRef.current.push({
@@ -627,32 +593,6 @@ export default function LowPolyCanvas({
         ctx.fillRect(0, 0, width, height);
       }
 
-      // Advance Optical Water Ripples (#13)
-      if (ripplesRef.current.length > 0) {
-        const nextRipples: WaterRipple[] = [];
-        for (let i = 0; i < ripplesRef.current.length; i++) {
-          const rip = ripplesRef.current[i];
-          if (!isPaused) rip.radius += 260 * dt;
-          if (rip.radius < rip.maxRadius) {
-            const fade = (1 - rip.radius / rip.maxRadius) * rip.strength;
-            ctx.strokeStyle = `rgba(${ar},${ag},${ab},${(fade * 0.24).toFixed(3)})`;
-            ctx.lineWidth = 1.3;
-            ctx.beginPath();
-            ctx.arc(rip.x, rip.y, rip.radius, 0, Math.PI * 2);
-            ctx.stroke();
-            if (rip.radius > 16) {
-              ctx.strokeStyle = `rgba(${sr},${sg},${sb},${(fade * 0.14).toFixed(3)})`;
-              ctx.lineWidth = 0.8;
-              ctx.beginPath();
-              ctx.arc(rip.x, rip.y, rip.radius - 14, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            nextRipples.push(rip);
-          }
-        }
-        ripplesRef.current = nextRipples;
-      }
-
       // LAYER 1: 8 VISUAL WORLDS
       const pulseScale = activeEffects.pulse ? 1 + Math.sin(time * 0.0035) * 0.09 : 1;
       const auroraShift =
@@ -690,7 +630,6 @@ export default function LowPolyCanvas({
         polygons: polygonsRef.current,
         matrixCols: matrixRef.current,
         pulses: pulsesRef.current,
-        ripples: ripplesRef.current,
       });
 
       // LAYER 2: MIXED & RARE 3D FALLING POLYHEDRA

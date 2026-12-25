@@ -10,11 +10,11 @@ export const AGENT_DOCS: AgentDoc[] = [
   {
     id: "bio",
     title: "Identity, Contact and Languages",
-    keywords: ["nati", "netanel", "birhauz", "contact", "email", "phone", "netanya", "languages", "hebrew", "russian", "english", "נתנאל", "נתי", "בירהאוז", "מייל", "טלפון", "נתניה", "שפות", "קשר"],
+    keywords: ["nati", "netanel", "birhauz", "contact", "email", "netanya", "languages", "hebrew", "russian", "english", "נתנאל", "נתי", "בירהאוז", "מייל", "נתניה", "שפות", "קשר"],
     textEn:
-      "Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Developer based in Netanya, Israel. He is pursuing an M.Sc. in Software Engineering specializing in AI and LLMs, and has been coding since age 15. He speaks Hebrew (native), Russian (native), and English (fluent). Contact: nati4455@gmail.com | Phone: 054-6350098 | LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/ | GitHub: https://github.com/natiBirhauz",
+      "Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Developer based in Netanya, Israel. He is pursuing an M.Sc. in Software Engineering specializing in AI and LLMs, and has been coding since age 15. He speaks Hebrew (native), Russian (native), and English (fluent). Contact: nati4455@gmail.com | LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/ | GitHub: https://github.com/natiBirhauz",
     textHe:
-      "נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה. הוא לומד לתואר שני בהנדסת תוכנה (M.Sc) עם התמחות בבינה מלאכותית ומודלי שפה, ומפתח תוכנה מגיל 15. הוא דובר עברית (שפת אם), רוסית (שפת אם) ואנגלית ברמה גבוהה מאוד. יצירת קשר: nati4455@gmail.com | טלפון: 054-6350098 | לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/ | גיטהאב: https://github.com/natiBirhauz",
+      "נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה. הוא לומד לתואר שני בהנדסת תוכנה (M.Sc) עם התמחות בבינה מלאכותית ומודלי שפה, ומפתח תוכנה מגיל 15. הוא דובר עברית (שפת אם), רוסית (שפת אם) ואנגלית ברמה גבוהה מאוד. יצירת קשר: nati4455@gmail.com | לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/ | גיטהאב: https://github.com/natiBirhauz",
   },
   {
     id: "summary",
@@ -64,11 +64,11 @@ export const AGENT_DOCS: AgentDoc[] = [
   {
     id: "experience-comm-it",
     title: "Work Experience at Comm-IT with REFAEL and Elbit",
-    keywords: ["work", "job", "comm-it", "commit", "refael", "elbit", "defense", "qa", "automation", "clearance", "עבודה", "ניסיון", "רפאל", "אלביט", "ביטחון", "אוטומציה"],
+    keywords: ["work", "job", "comm-it", "commit", "refael", "elbit", "defense", "qa", "automation", "עבודה", "ניסיון", "רפאל", "אלביט", "ביטחון", "אוטומציה"],
     textEn:
-      "QA Engineer and Integrator at Comm-IT (2017 to 2018) contracted on defense systems at REFAEL Ltd and Elbit Systems Ltd with Civil Security Classification 3 clearance. Developed automation tools and scripts in Java, Python, and Android, and operated Cisco, Juniper, and Check Point routing and encryption equipment.",
+      "QA Engineer and Integrator at Comm-IT (2017 to 2018) working on defense systems projects for REFAEL Ltd and Elbit Systems Ltd. Developed automation tools and scripts in Java, Python, and Android, and operated Cisco, Juniper, and Check Point routing and encryption equipment.",
     textHe:
-      "בודק תוכנה (QA) ואינטגרטור ב-Comm-IT (2017–2018) בפרויקטים ביטחוניים עבור רפאל (REFAEL) ואלביט מערכות (Elbit Systems) עם סיווג ביטחוני אזרחי 3. פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל ציוד ניתוב והצפנה של Cisco, Juniper ו-Check Point.",
+      "בודק תוכנה (QA) ואינטגרטור ב-Comm-IT (2017–2018) בפרויקטי מערכות ביטחוניות עבור רפאל (REFAEL) ואלביט מערכות (Elbit Systems). פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל ציוד ניתוב והצפנה של Cisco, Juniper ו-Check Point.",
   },
   {
     id: "experience-bezeq-scratch",
@@ -120,9 +120,9 @@ export const AGENT_DOCS: AgentDoc[] = [
     title: "Interactive Portfolio Architecture and NATI-BOT",
     keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "matrix", "stars", "voice", "arcade", "game", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט", "משחק"],
     textEn:
-      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing interactive canvas with 8 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network, Energy Waves, Spiral Vortex, Code Rain Matrix, and Starfield), 7 color palettes (including Red) with live Color Flow, a serene mirror-river scroll reflection, Black Hole Supernova long-press, an integrated Mini-Arcade Hub (Polygon Defender, Connect the Stars NB, and 3/3 Rare Crystal Hunt), hologram 3D portrait flip, bilingual Case Study project modals, and NATI-BOT with RAG, live Token Attention visualizer, voice mic input, and live site control.",
+      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing modular canvas with 8 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network, Energy Waves, Spiral Vortex, Code Rain Matrix, and Starfield), 7 color palettes with live Color Flow, Black Hole Supernova long-press, a lazy-loaded Full-Screen Arcade Hub (Roguelike Polygon Defender with 3D Bosses & upgrades, Star Combo, and Neural Path), hologram 3D portrait flip, bilingual Case Study modals with magnifying lens, and NATI-BOT with RAG, live Token Attention visualizer, voice input, and live site control.",
     textHe:
-      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס חכם עם 8 עולמות ויזואליים, 7 צבעים (כולל אדום) ומעבר צבעים חי, אפקט השתקפות נהר דיגיטלי בגלילה, חור שחור שמתפוצץ לסופר-נובה בלחיצה ארוכה, מרכז משחקי ארקייד (Polygon Defender, חיבור כוכבי NB וציד 3/3 יהלומים נדירים), היפוך תמונת הולוגרמה ב-3D, חלונות Case Study לכל פרויקט, ואת NATI-BOT בסטרימינג עם RAG, מציג Token Attention חי, קלט קולי ושליטה ישירה באתר.",
+      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס מודולרי חכם עם 8 עולמות ויזואליים, 7 צבעים ומעבר צבעים חי, חור שחור שמתפוצץ לסופר-נובה בלחיצה ארוכה, מרכז משחקי ארקייד בטעינה עצלה (Polygon Defender בסגנון Roguelike עם בוס 3D ושיפורים, Star Combo ו-Neural Path), היפוך הולוגרמה ב-3D, חלונות Case Study עם זכוכית מגדלת, ואת NATI-BOT בסטרימינג עם RAG, מציג Token Attention חי, קלט קולי ושליטה ישירה באתר.",
   },
   {
     id: "personality",

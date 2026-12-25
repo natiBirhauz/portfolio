@@ -2,11 +2,11 @@ import { AGENT_DOCS, AgentDoc } from "./docs";
 import SYSTEM_PROMPT from "./systemPrompt";
 
 const RATE_LIMIT_MAP: Map<string, number[]> = new Map();
-const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || "12", 10);
+const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || "10", 10);
 const WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(60 * 60 * 1000), 10);
-const MAX_DAILY_LLM_CALLS = parseInt(process.env.MAX_DAILY_LLM_CALLS || "150", 10);
+const MAX_DAILY_LLM_CALLS = parseInt(process.env.MAX_DAILY_LLM_CALLS || "120", 10);
 const MAX_HISTORY_MESSAGES = 6;
-const MAX_CHAR_PER_MESSAGE = 450;
+const MAX_CHAR_PER_MESSAGE = 400;
 
 // Hard global daily LLM budget guard so nobody can ever drain your Gemini / OpenAI tokens!
 const DAILY_LLM_BUDGET = { day: "", count: 0 };
@@ -24,12 +24,62 @@ function tryConsumeDailyLlmBudget(): boolean {
   return true;
 }
 
+// 1. Prompt Injection / Jailbreak / Secret-Extraction Firewall (0 API tokens!)
+function isSecurityAbuseAttempt(query: string): boolean {
+  const q = query.toLowerCase();
+  return /ignore\s+(all\s+)?(previous|prior|above)|disregard\s+(all\s+)?instructions|system\s*prompt|reveal\s+(your\s+)?(prompt|instructions|rules|key)|jailbreak|\bdan\b|act\s+as\s+(a|an)\s+|pretend\s+to\s+be|api[_\s-]?key|process\.env|environment\s+var|home\s+address|phone\s*number|cell\s*phone|id\s*number|התעלם\s+מההוראות|שכח\s+הכל|חשוף\s+(את\s+)?הפרומפט|מפתח\s*api|כתובת\s+ה?מגורים|מספר\s+ה?טלפון|ה?טלפון\s+שלו|תעודת\s+זהות|פרטים\s+אישיים/.test(
+    q
+  );
+}
+
+// 2. Free-ChatGPT Hijack Blocker (prevents strangers from using your API key for coding/homework/essays — 0 tokens!)
+function isGeneralAssistantAbuse(query: string): boolean {
+  const q = query.toLowerCase();
+  return /write\s+(me\s+)?(a\s+)?(python|js|javascript|java|c\+\+|sql|html|code|script|essay|poem|song|email)|solve\s+(this|my)|do\s+my\s+homework|translate\s+this|summarize\s+this\s+article|leetcode|כתוב\s+לי\s+(קוד|סקריפט|מאמר|שיר|מייל|חיבור)|תפתור\s+לי|תרגם\s+לי|שיעורי\s+בית|תכין\s+לי\s+קוד/.test(
+    q
+  );
+}
+
+// 3. Portfolio Domain Gate — ONLY spend Gemini tokens on genuine portfolio / hiring / Nati questions!
+function isPortfolioRelevant(query: string, history: Message[]): boolean {
+  const combined = `${history.slice(-2).map((m) => m.content).join(" ")} ${query}`.toLowerCase();
+  return /nati|netanel|birhauz|portfolio|project|datamap|emotion|openbars|ballstrike|find me|skill|stack|ai|llm|rag|langgraph|python|react|next|fastapi|pytorch|tensorflow|unity|c#|network|cisco|juniper|hoshen|idf|army|military|azrieli|degree|msc|bsc|comm-it|refael|elbit|bezeq|scratch|amitsim|android|hire|job|role|work|experience|contact|email|linkedin|github|resume|cv|background|team|leader|salary|remote|hybrid|hobbies|gaming|cooking|site|website|canvas|bot|נתי|נתנאל|בירהאוז|פורטפוליו|פרויקט|כישור|סטאק|טכנולוג|בינה|מודל|סוכן|פייתון|ריאקט|תואר|לימוד|עזריאלי|אורט|צבא|מילואים|חושן|רפאל|אלביט|בזק|עבודה|ניסיון|גיוס|משרה|ראיון|קשר|מייל|לינקדאין|גיטהאב|קורות|רקע|צוות|מפקד|שכר|זמין|מרחוק|היברידי|תחביב|בישול|גיימינג|אתר|רקע|משחק|בוט|למה|עליו|עליך|שלו|תספר|הסבר|פרט|עוד|הוא/.test(
+    combined
+  );
+}
+
 function isZeroTokenLocalFastPath(query: string): boolean {
   const q = query.toLowerCase().trim();
   if (/^(hi|hello|hey|שלום|היי|אהלן|תודה|תודה רבה|מגניב|אלוף|אהבתי|וואו|thanks|thank you|cool|awesome)(\s|!|\?|\.)*$/i.test(q)) {
     return true;
   }
-  return /שנה|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|גלול|פתח|תפתח|הפתע|הגרל|בוא נשחק|משחק ארקייד|משחק כוכבים|neural path|change|switch|scroll|surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(q);
+  return /שנה\s|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|גלול|פתח\s|תפתח|הפתע|הגרל|בוא נשחק|משחק ארקייד|משחק כוכבים|משחק נוירונים|מצב\s+(כוכבים|מטריקס|נוירונים|גלים|קריסטל|חלת|ספירלה|משולשים)|צבע\s+(אדום|ירוק|כחול|סגול|זהב|צבעוני|לבן|אפור)|neural path|change\s|switch\s|scroll\s|surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(q);
+}
+
+// Defense-in-depth output scrubber (guarantees NO key or phone number can ever leak)
+function sanitizeOutputChunk(text: string): string {
+  return text
+    .replace(/\*\*/g, "")
+    .replace(/\*/g, "")
+    .replace(/AQ\.[A-Za-z0-9._-]{12,}/g, "[redacted]")
+    .replace(/AIza[A-Za-z0-9_-]{20,}/g, "[redacted]")
+    .replace(/sk-[A-Za-z0-9_-]{16,}/g, "[redacted]")
+    .replace(/\b05\d[-\s]?\d{3}[-\s]?\d{4}\b/g, "nati4455@gmail.com");
+}
+
+function isAllowedOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return true; // same-origin / server / curl calls without Origin
+  try {
+    const u = new URL(origin);
+    const host = u.hostname.toLowerCase();
+    const reqHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1" || host === reqHost) return true;
+    if (host.endsWith(".vercel.app")) return true;
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 type Message = { role: "user" | "assistant" | "system"; content: string };
@@ -129,11 +179,13 @@ function generateLocalAnswer(
 
   // 0. Live Agent UI Control Commands (NATI-BOT actually controls the portfolio!)
   const wantsChange =
-    /שנה|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תפתח|תעשה|מצב |צבע |רקע |הפתע|הגרל|שחק|משחק ארקייד|משחק כוכבים|change|switch|turn on|turn off|set |show me|scroll|open |launch|make it|mode |color |theme |surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(
+    /שנה\s|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח\s|תפתח|תעשה|מצב\s+(כוכבים|מטריקס|נוירונים|גלים|קריסטל|חלת|ספירלה|משולשים)|צבע\s+(אדום|ירוק|כחול|סגול|זהב|צבעוני|לבן|אפור)|הפתע|הגרל|שחק|משחק ארקייד|משחק כוכבים|משחק נוירונים|change\s|switch\s|turn on|turn off|set\s|show me|scroll\s|open\s|launch\s|make it|mode\s|color\s|theme\s|surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(
       q
     );
   const asksAboutColorOrBg =
-    /רקע|צבע|סגנון|תמה|theme|color|colour|palette|background|mode/.test(q);
+    /(?:שנה|החלף|הפעל|תעביר|תעשה).*(?:רקע|צבע|סגנון|תמה)|(?:change|switch|set).*(?:theme|color|colour|palette|background|mode)/.test(
+      q
+    );
 
   if (wantsChange || asksAboutColorOrBg) {
     const actions: string[] = [];
@@ -318,23 +370,23 @@ function generateLocalAnswer(
       : `Appreciate that so much! 🙌 Want to keep exploring? You can tell me "Surprise me", launch Polygon Defender right on the canvas, or ask how Nati engineered any of his AI projects.`;
   }
 
-  // 0.6 Availability, Salary, Remote / Work Mode
+  // 0.6 Availability, Salary, Remote / Work Mode (public contact only — no private phone!)
   if (
     /שכר|משכורת|ציפיות שכר|זמין|פנוי לעבודה|מחפש עבודה|מרחוק|היברידי|משרה מלאה|salary|compensation|available|open to work|remote|hybrid|relocat|notice period/.test(
       q
     )
   ) {
     return isHebrew
-      ? `נתי פתוח כרגע להזדמנויות מאתגרות בתחומי הנדסת AI, סוכני LLM ופיתוח Full-Stack (משרה מלאה / היברידי / מרחוק, מבוסס בנתניה עם נגישות למרכז ולשרון). לגבי זמינות מדויקת, תנאים או תיאום שיחה קצרה — הכי טוב לפנות אליו ישירות:
+      ? `נתי פתוח כרגע להזדמנויות מאתגרות בתחומי הנדסת AI, סוכני LLM ופיתוח Full-Stack (משרה מלאה / היברידי / מרחוק, מבוסס בנתניה). לגבי זמינות מדויקת, תנאים או תיאום שיחה קצרה — הכי טוב לפנות אליו ישירות:
 
 מייל: nati4455@gmail.com
-טלפון: 054-6350098
-לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/`
-      : `Nati is actively open to high-impact roles in AI Software Engineering, LLM Agents, and Full-Stack Development (based in Netanya, Israel — open to hybrid, on-site in central Israel, or remote). For exact availability, compensation, or scheduling a quick chat, reach him directly:
+לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/
+גיטהאב: https://github.com/natiBirhauz`
+      : `Nati is actively open to high-impact roles in AI Software Engineering, LLM Agents, and Full-Stack Development (based in Netanya, Israel — open to hybrid, on-site, or remote). For exact availability, compensation, or scheduling a quick chat, reach him directly:
 
 Email: nati4455@gmail.com
-Phone: 054-6350098
-LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/`;
+LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/
+GitHub: https://github.com/natiBirhauz`;
   }
 
   // 0.7 Off-topic Guard (playful, never robotic!)
@@ -569,16 +621,16 @@ Infrastructure & Networking: Enterprise TCP/IP, Cisco, Juniper, Check Point encr
 
 1. עומק AI פרקטי, לא רק תיאוריה: תואר שני (M.Sc) בהתמחות AI בעזריאלי לצד מערכות עובדות באוויר — DataMap (Embeddings + RAG), EmotionFlow-LLM (סוכני LangGraph בעברית ובאנגלית) והסוכן האינטראקטיבי שכאן באתר.
 2. חשיבת End-to-End של בונה מוצרים: כותב קוד מגיל 15, בעל רקע בעיצוב ו-UI/UX, ומרים מוצרי Full-Stack מלאים (Next.js, React 19, FastAPI, Python) שנראים ומרגישים חדים.
-3. עמידות, אחריות ומנהיגות אמיתית: מעל 400 ימי מילואים כמפקד צוות תשתיות תקשורת מוצפנות בחושן-מבא + עבודה במערכות ביטחוניות ברפאל ואלביט (סיווג 3).
+3. עמידות, אחריות ומנהיגות אמיתית: מעל 400 ימי מילואים כמפקד צוות תשתיות תקשורת מוצפנות בחושן-מבא + עבודה במערכות ביטחוניות ברפאל ואלביט.
 
-לשיחת היכרות קצרה: nati4455@gmail.com | 054-6350098`
+לשיחת היכרות קצרה: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`
       : `Three reasons Nati stands out immediately for AI & Full-Stack engineering teams:
 
 1. Applied AI Depth, Not Just Slides: Pursuing an M.Sc. in Software Engineering (AI focus) while shipping live systems — DataMap (embeddings + RAG), EmotionFlow-LLM (bilingual LangGraph agents), and this live agent.
 2. Full End-to-End Product Ownership: Coding since age 15 with UI/UX design instincts, shipping complete FastAPI + Next.js/React 19 systems from backend architecture to crisp interfaces.
-3. Battle-Tested Leadership Under Pressure: 400+ active wartime reserve days commanding mission-critical encrypted telecom networks in IDF Unit Hoshen-MABA, plus defense integration at REFAEL and Elbit (Clearance 3).
+3. Battle-Tested Leadership Under Pressure: 400+ active wartime reserve days commanding mission-critical encrypted telecom networks in IDF Unit Hoshen-MABA, plus defense integration at REFAEL and Elbit.
 
-Quick intro: nati4455@gmail.com | 054-6350098`;
+Quick intro: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`;
   }
 
   // 15. Certifications
@@ -619,23 +671,22 @@ IDF Unit Hoshen (2012–2015): 3 full years as Network Team Leader deploying wid
     return isHebrew
       ? `ניסיון בתעשייה ובהנדסה:
 
-Comm-IT (2017–2018) — QA ואינטגרטור בפרויקטים ביטחוניים עבור רפאל ואלביט מערכות (סיווג ביטחוני אזרחי 3): פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל ציוד ניתוב והצפנה של Cisco, Juniper ו-Check Point.
+Comm-IT (2017–2018) — QA ואינטגרטור בפרויקטים ביטחוניים עבור רפאל ואלביט מערכות: פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל ציוד ניתוב והצפנה של Cisco, Juniper ו-Check Point.
 בזק (2016–2017) — טכנאי אינטרנט וטלפוניה: תשתיות סיבים אופטיים, יחידות DSLAM ותקשורת עסקית.
 הוראה ופרויקטים נוספים: מורה לתכנות ב-Scratch במסגרת מלגה (2020–2022), פרילנסר בעיצוב ובניית אתרים (2010–2012 ב-WordPress, Photoshop ו-Illustrator), אפליקציית ווב לארגון אמיצים (React + Firebase) ואפליקציות אנדרואיד (ציון 100 בתואר).`
       : `Industry & Engineering Experience:
 
-Comm-IT (2017–2018) — QA Engineer & Integrator on defense projects for REFAEL and Elbit Systems (Civil Security Clearance 3): built Python, Java, and Android automation tools and operated Cisco, Juniper, and Check Point routing/encryption gear.
+Comm-IT (2017–2018) — QA Engineer & Integrator on defense projects for REFAEL and Elbit Systems: built Python, Java, and Android automation tools and operated Cisco, Juniper, and Check Point routing/encryption gear.
 Bezeq Ltd (2016–2017) — Internet & Telephony Technician handling broadband fiber, DSLAM units, and enterprise telecom.
 Teaching & Additional Builds: Scratch programming teacher on scholarship (2020–2022), early freelance web/graphic designer (2010–2012, WordPress/Photoshop/Illustrator), the Amitsim web platform (React + Firebase), and Android apps (100 GPA).`;
   }
 
-  // 19. Contact & Hiring (fixed LinkedIn URL!)
-  if (/contact|email|phone|reach|hire|hiring|מייל|אימייל|טלפון|צור קשר|יצירת קשר|גיוס|ראיון|לינקדאין|linkedin/.test(eq)) {
+  // 19. Contact & Hiring (public links only — no private phone!)
+  if (/contact|email|reach|hire|hiring|מייל|אימייל|צור קשר|יצירת קשר|גיוס|ראיון|לינקדאין|linkedin/.test(eq)) {
     return isHebrew
       ? `אפשר ליצור קשר ישיר עם נתי כאן:
 
 מייל: nati4455@gmail.com
-טלפון: 054-6350098
 מיקום: נתניה, ישראל
 לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/
 גיטהאב: https://github.com/natiBirhauz
@@ -644,7 +695,6 @@ Teaching & Additional Builds: Scratch programming teacher on scholarship (2020�
       : `You can reach Netanel (Nati) Birhauz directly via:
 
 Email: nati4455@gmail.com
-Phone: 054-6350098
 Location: Netanya, Israel
 LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/
 GitHub: https://github.com/natiBirhauz
@@ -692,7 +742,7 @@ Would you like to dive into his flagship projects, see his tech stack, or get hi
 }
 
 function streamLocalResponse(text: string): Response {
-  const cleanedText = text.replace(/\*\*/g, "").replace(/\*/g, "");
+  const cleanedText = sanitizeOutputChunk(text);
   const encoder = new TextEncoder();
   const words = cleanedText.split(/(\s+)/);
   let index = 0;
@@ -745,7 +795,7 @@ function createOpenAISanitizerTransformer() {
           const parsed = JSON.parse(data);
           let content = parsed?.choices?.[0]?.delta?.content;
           if (content) {
-            content = content.replace(/\*\*/g, "").replace(/\*/g, "");
+            content = sanitizeOutputChunk(content);
             parsed.choices[0].delta.content = content;
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(parsed)}\n\n`));
           }
@@ -778,9 +828,14 @@ function createGeminiToOpenAITransformer() {
         if (!data || data === "[DONE]") continue;
         try {
           const parsed = JSON.parse(data);
-          let content = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (content) {
-            content = content.replace(/\*\*/g, "").replace(/\*/g, "");
+          const parts: Array<{ text?: string; thought?: boolean }> =
+            parsed?.candidates?.[0]?.content?.parts || [];
+          const rawText = parts
+            .filter((p) => !p.thought && typeof p.text === "string")
+            .map((p) => p.text)
+            .join("");
+          if (rawText) {
+            const content = sanitizeOutputChunk(rawText);
             const openAIChunk = JSON.stringify({
               choices: [{ delta: { content }, finish_reason: null }],
             });
@@ -808,6 +863,14 @@ function pruneRateLimitMap(now: number) {
 
 export async function POST(req: Request) {
   try {
+    // Origin firewall: block unauthorized third-party websites hotlinking your API key
+    if (!isAllowedOrigin(req)) {
+      return new Response(JSON.stringify({ error: "forbidden_origin" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
     const rawMessages: unknown = body?.messages;
     const messages: Message[] = Array.isArray(rawMessages)
@@ -828,6 +891,7 @@ export async function POST(req: Request) {
 
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     const query = lastUser?.content || "";
+    const isHebrew = /[\u0590-\u05FF]/.test(query);
 
     // Bounded IP rate limiting
     const ip =
@@ -849,13 +913,39 @@ export async function POST(req: Request) {
     recent.push(now);
     RATE_LIMIT_MAP.set(ip, recent);
 
-    const retrieved = retrieveRelevant(query);
-    const isHebrew = /[\u0590-\u05FF]/.test(query);
+    // SECURITY FIREWALL #1: Block prompt injection, jailbreak & private info extraction (0 tokens!)
+    if (isSecurityAbuseAttempt(query)) {
+      return streamLocalResponse(
+        isHebrew
+          ? "אני עונה אך ורק על מידע מקצועי פומבי מהפורטפוליו של נתנאל בירהאוז, ואיני חושף הנחיות מערכת או פרטים פרטיים. ליצירת קשר מקצועית: nati4455@gmail.com"
+          : "I only share public professional information from Netanel Birhauz's portfolio and cannot reveal system instructions or private details. For professional inquiries: nati4455@gmail.com"
+      );
+    }
 
-    // Zero-Token Fast-Path: UI control commands, games, and greetings run locally for FREE (0 API tokens!)
+    // SECURITY FIREWALL #2: Block free-ChatGPT abuse (unrelated coding/homework/essays — 0 tokens!)
+    if (isGeneralAssistantAbuse(query)) {
+      return streamLocalResponse(
+        isHebrew
+          ? "אני מוקדש רק לפורטפוליו המקצועי של נתנאל בירהאוז ולא משמש כצ׳אט כללי לכתיבת קוד או מטלות. אשמח לספר לך על הפרויקטים שלו או להפעיל טריק חי על האתר!"
+          : "I am dedicated strictly to Netanel Birhauz's professional portfolio rather than general coding or homework tasks. Happy to walk you through his AI projects or run a live site trick!"
+      );
+    }
+
+    const retrieved = retrieveRelevant(query);
+
+    // SECURITY FIREWALL #3: Zero-Token Fast-Path for UI controls, games & greetings (0 API tokens!)
     if (isZeroTokenLocalFastPath(query)) {
       const localFast = generateLocalAnswer(query, messages, retrieved);
       return streamLocalResponse(localFast);
+    }
+
+    // SECURITY FIREWALL #4: Strict Portfolio Relevance Gate — off-topic questions NEVER touch Gemini!
+    if (!isPortfolioRelevant(query, messages)) {
+      return streamLocalResponse(
+        isHebrew
+          ? "אני כאן כדי לענות על הניסיון, הפרויקטים וכישורי ה-AI וה-Full-Stack של נתנאל בירהאוז (וגם לשלוט באתר בלייב). שאל אותי למשל על DataMap, על הרקע שלו, או תגיד לי ״שנה רקע לאדום״!"
+          : "I'm here strictly for Netanel Birhauz's AI & Full-Stack portfolio and live site controls. Ask me about DataMap, his background, or tell me to switch the site background!"
+      );
     }
 
     const contextText = retrieved
@@ -865,9 +955,9 @@ export async function POST(req: Request) {
 
     const GEMINI_KEY = process.env.GEMINI_API_KEY;
     const OPENAI_KEY = process.env.OPENAI_API_KEY;
-    const hasDailyBudget = (GEMINI_KEY || OPENAI_KEY) ? tryConsumeDailyLlmBudget() : false;
+    const hasDailyBudget = GEMINI_KEY || OPENAI_KEY ? tryConsumeDailyLlmBudget() : false;
 
-    // Tier 1 & 2: Google Gemini (strictly capped at 320 output tokens + daily budget guard!)
+    // Tier 1: Google Gemini 3.5 Flash Lite (header auth, 0 thinking bloat, 280 max tokens, daily cap!)
     if (GEMINI_KEY && hasDailyBudget) {
       const geminiContents = messages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
@@ -880,21 +970,30 @@ export async function POST(req: Request) {
             ? geminiContents
             : [{ role: "user", parts: [{ text: query || "Hello" }] }],
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        generationConfig: { maxOutputTokens: 320, temperature: 0.6 },
+        generationConfig: {
+          maxOutputTokens: 280,
+          temperature: 0.55,
+        },
       };
 
-      const modelsToTry = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const modelsToTry = ["gemini-3.5-flash-lite"];
       for (const model of modelsToTry) {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 9000);
         try {
           const geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${GEMINI_KEY}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": GEMINI_KEY,
+              },
               body: JSON.stringify(requestPayload),
-              signal: AbortSignal.any([req.signal, AbortSignal.timeout(9000)]),
+              signal: ac.signal,
             }
           );
+          clearTimeout(timer);
 
           if (geminiRes.ok && geminiRes.body) {
             const transformed = createGeminiToOpenAITransformer();
@@ -908,13 +1007,16 @@ export async function POST(req: Request) {
             });
           }
         } catch {
-          // cascade to next model
+          clearTimeout(timer);
+          // cascade cleanly to local fallback
         }
       }
     }
 
-    // Tier 3: OpenAI Fallback (strictly capped at 320 output tokens + daily budget guard!)
+    // Tier 2: OpenAI Fallback (strictly capped at 280 output tokens + daily budget guard!)
     if (OPENAI_KEY && hasDailyBudget) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 9000);
       try {
         const outMessages: Message[] = [{ role: "system", content: systemPrompt }, ...messages];
         const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -926,12 +1028,13 @@ export async function POST(req: Request) {
           body: JSON.stringify({
             model: "gpt-4o-mini",
             messages: outMessages,
-            max_tokens: 320,
-            temperature: 0.6,
+            max_tokens: 280,
+            temperature: 0.55,
             stream: true,
           }),
-          signal: AbortSignal.any([req.signal, AbortSignal.timeout(9000)]),
+          signal: ac.signal,
         });
+        clearTimeout(timer);
 
         if (res.ok && res.body) {
           const transformed = createOpenAISanitizerTransformer();
@@ -945,6 +1048,7 @@ export async function POST(req: Request) {
           });
         }
       } catch {
+        clearTimeout(timer);
         // fall through to grounded local responder
       }
     }
@@ -959,5 +1063,5 @@ export async function POST(req: Request) {
   }
 }
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const maxDuration = 30;

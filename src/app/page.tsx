@@ -196,8 +196,8 @@ function ProjectHoverPreview({
             alt={`${title} ${i + 1}`}
             fill
             sizes="(max-width: 768px) 100vw, 50vw"
-            className={`object-cover transition-opacity duration-500 project-hover-motion ${
-              i === idx ? "opacity-100" : "opacity-0"
+            className={`object-cover transition-opacity duration-500 ${
+              i === idx ? "opacity-100 project-hover-motion" : "opacity-0"
             }`}
           />
         ))}
@@ -253,19 +253,20 @@ export default function Home() {
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
-  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3 / Supernova) + Mini-Arcade + Glitch + Idle Wink
+  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3) + Full-Screen Arcade + Glitch + Reset Splash + Meteor Ambiance
   const [emailCopied, setEmailCopied] = useState(false);
   const [bannerToast, setBannerToast] = useState<string | null>(null);
-  const [crystalCount, setCrystalCount] = useState(0);
   const [activeGame, setActiveGame] = useState<ActiveArcadeGame>("none");
   const [gameRestartSignal, setGameRestartSignal] = useState(0);
   const [glitchKey, setGlitchKey] = useState(0);
+  const [splashTrigger, setSplashTrigger] = useState(0);
   const [roleIdx, setRoleIdx] = useState(0);
-  const [idleWink, setIdleWink] = useState(false);
+  const [idleAtmosphere, setIdleAtmosphere] = useState(false);
+  const preGameModeRef = useRef<CanvasAIMode | null>(null);
   const rareCatchRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showTopToast = useCallback((msg: string, durationMs = 3400) => {
+  const showTopToast = useCallback((msg: string, durationMs = 3000) => {
     setBannerToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setBannerToast(null), durationMs);
@@ -287,22 +288,31 @@ export default function Home() {
     return () => clearInterval(iv);
   }, []);
 
-  // #1 + #15 + #19 — Seamless Mini-Arcade Switcher
+  // #1 + #15 — Full-Screen Arcade Switcher (auto-switches to Stars & restores previous mode on exit!)
   const handleSelectGame = useCallback(
     (game: ActiveArcadeGame) => {
-      setActiveGame(game);
-      setIdleWink(false);
+      setIdleAtmosphere(false);
       if (game !== "none") {
         setCanvasPaused(false);
+        if (game === "stars") {
+          if (preGameModeRef.current === null) {
+            preGameModeRef.current = canvasMode;
+          }
+          handleModeChange("stars");
+        } else if (preGameModeRef.current !== null) {
+          handleModeChange(preGameModeRef.current);
+          preGameModeRef.current = null;
+        }
+      } else if (preGameModeRef.current !== null) {
+        handleModeChange(preGameModeRef.current);
+        preGameModeRef.current = null;
       }
-      if (game === "stars") {
-        handleModeChange("stars");
-      }
+      setActiveGame(game);
     },
-    [handleModeChange]
+    [canvasMode, handleModeChange]
   );
 
-  // #11 — Surprise Me! Randomizes world + color + subtle FX + glitch + mini burst
+  // #11 — TRUE Surprise Me! Randomizes across ALL 8 worlds, ALL 7 colors + Color Flow, AND ALL 6 visual effects!
   const handleSurprise = useCallback(() => {
     const otherModes = MODE_CYCLE.filter((m) => m !== canvasMode);
     const nextMode = otherModes[Math.floor(Math.random() * otherModes.length)] ?? "matrix";
@@ -310,15 +320,35 @@ export default function Home() {
     const nextPalette =
       otherPalettes[Math.floor(Math.random() * otherPalettes.length)]?.id ?? "red";
 
+    // Shuffle all 6 effects (glow, cursorTrail, motionSmear, pulse, pixelate, wireframe) and activate 1–3 randomly!
+    const allFxKeys: Array<keyof CanvasEffects | "wireframe"> = [
+      "glow",
+      "cursorTrail",
+      "motionSmear",
+      "pulse",
+      "pixelate",
+      "wireframe",
+    ];
+    for (let i = allFxKeys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [allFxKeys[i], allFxKeys[j]] = [allFxKeys[j], allFxKeys[i]];
+    }
+    const pickCount = 1 + Math.floor(Math.random() * 3); // 1, 2, or 3 active effects
+    const picked = new Set(allFxKeys.slice(0, pickCount));
+
     setCanvasPaused(false);
-    setDynamicColors(Math.random() < 0.2);
+    setDynamicColors(Math.random() < 0.25);
     setCanvasPalette(nextPalette);
     handleModeChange(nextMode);
-    setCanvasEffects((prev) => ({
-      ...prev,
-      glow: Math.random() < 0.6,
-      pulse: Math.random() < 0.35,
-    }));
+    setCanvasEffects({
+      glow: picked.has("glow"),
+      cursorTrail: picked.has("cursorTrail"),
+      motionSmear: picked.has("motionSmear"),
+      pulse: picked.has("pulse"),
+      pixelate: picked.has("pixelate"),
+    });
+    setWireframeMode(picked.has("wireframe"));
+
     window.dispatchEvent(
       new CustomEvent("canvas-avatar-burst", {
         detail: {
@@ -415,53 +445,31 @@ export default function Home() {
     };
   }, []);
 
-  // #19 — Rare Rainbow Crystal Mini-Game (catch 3/3 for Jackpot!) + #6 Supernova + #20 Idle Wink
+  // Always-on ambient Rare Crystal Hunt (1/3 -> 3/3) + Idle Midnight Meteor Ambiance
   useEffect(() => {
     const onRareCatch = () => {
       rareCatchRef.current += 1;
       const count = rareCatchRef.current;
       if (count < 3) {
-        setCrystalCount(count);
-        showTopToast(
-          isHe
-            ? `💎 תפסת יהלום נדיר! (${count}/3)`
-            : `💎 Rare crystal caught! (${count}/3)`,
-          2600
-        );
+        showTopToast(`💎 ${count}/3`, 2200);
       } else {
         rareCatchRef.current = 0;
-        setCrystalCount(3);
-        setTimeout(() => setCrystalCount(0), 3200);
         setDynamicColors(true);
         setCanvasEffects((prev) => ({ ...prev, glow: true }));
         triggerFireworksShow(6);
-        showTopToast(
-          isHe
-            ? "🏆 אלוף! תפסת 3/3 יהלומים נדירים!"
-            : "🏆 Jackpot! Caught 3/3 rare crystals!",
-          4200
-        );
+        showTopToast(isHe ? "🏆 3/3 יהלומים נדירים!" : "🏆 3/3 Rare Crystals!", 3200);
       }
-    };
-
-    const onSupernova = () => {
-      showTopToast(
-        isHe ? "🌌 סופר-נובה! פיצוץ חור שחור!" : "🌌 Supernova! Black hole released!",
-        2800
-      );
     };
 
     const onIdleChange = (e: Event) => {
       const detail = (e as CustomEvent<{ idle: boolean }>).detail;
-      setIdleWink(Boolean(detail?.idle));
+      setIdleAtmosphere(Boolean(detail?.idle));
     };
 
     window.addEventListener("canvas-rare-catch", onRareCatch);
-    window.addEventListener("canvas-supernova", onSupernova);
     window.addEventListener("canvas-idle-change", onIdleChange);
     return () => {
       window.removeEventListener("canvas-rare-catch", onRareCatch);
-      window.removeEventListener("canvas-supernova", onSupernova);
       window.removeEventListener("canvas-idle-change", onIdleChange);
     };
   }, [isHe, showTopToast, triggerFireworksShow]);
@@ -529,7 +537,7 @@ export default function Home() {
           handleSurprise();
           break;
         case "game":
-          if (action.value === "stars" || action.value === "defender" || action.value === "crystals") {
+          if (action.value === "stars" || action.value === "defender") {
             handleSelectGame(action.value);
           } else {
             handleSelectGame("defender");
@@ -610,6 +618,7 @@ export default function Home() {
   };
 
   const handleCanvasReset = useCallback(() => {
+    setSplashTrigger((k) => k + 1);
     setCanvasMode("core");
     setCanvasPalette("emerald");
     setDynamicColors(false);
@@ -693,19 +702,19 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* #2 — Crisp 0.8s Cyber Boot Splash (once per session) */}
-      <CyberSplash />
+      {/* #2 — Crisp 0.8s Cyber Boot Splash (first load + replays on Reset!) */}
+      <CyberSplash triggerKey={splashTrigger} />
 
       {/* #8 — Sharp 200ms RGB Glitch Flash on Background World Transitions */}
       {glitchKey > 0 && (
         <div
           key={`glitch-${glitchKey}`}
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[55] world-glitch-flash"
+          className="pointer-events-none fixed inset-0 z-[58] world-glitch-flash"
         />
       )}
 
-      {/* Unified 8-World Auto-Scaling Canvas + Mirror-River Scroll + Black Hole + Mini-Arcade */}
+      {/* Unified 8-World Auto-Scaling Canvas + Mirror-River Scroll + Black Hole + Full-Screen Arcade + Midnight Meteor Shower */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
@@ -718,31 +727,32 @@ export default function Home() {
         gameRestartSignal={gameRestartSignal}
       />
 
-      {/* #1 + #15 + #19 — Zero-Typing Mini-Arcade Launcher & Live Game Juggler */}
+      {/* #1 + #15 — Full-Screen Arcade Launcher & Live Game Switcher */}
       <ArcadeHub
         activeGame={activeGame}
         onSelectGame={handleSelectGame}
         onRestart={() => setGameRestartSignal((s) => s + 1)}
-        crystalCount={crystalCount}
       />
 
-      {/* Single Clean Background Customization Panel (+ #11 Surprise Me!) */}
-      <CanvasAIDock
-        activeMode={canvasMode}
-        onModeChange={handleModeChange}
-        palette={canvasPalette}
-        onPaletteChange={handlePaletteSelect}
-        dynamicColors={dynamicColors}
-        onToggleDynamicColors={() => setDynamicColors((prev) => !prev)}
-        effects={canvasEffects}
-        onToggleEffect={handleToggleEffect}
-        wireframeMode={wireframeMode}
-        onToggleWireframe={() => setWireframeMode((prev) => !prev)}
-        paused={canvasPaused}
-        onTogglePaused={() => setCanvasPaused((prev) => !prev)}
-        onReset={handleCanvasReset}
-        onSurprise={handleSurprise}
-      />
+      {/* Single Clean Background Customization Panel (hidden during full-screen game play) */}
+      {activeGame === "none" && (
+        <CanvasAIDock
+          activeMode={canvasMode}
+          onModeChange={handleModeChange}
+          palette={canvasPalette}
+          onPaletteChange={handlePaletteSelect}
+          dynamicColors={dynamicColors}
+          onToggleDynamicColors={() => setDynamicColors((prev) => !prev)}
+          effects={canvasEffects}
+          onToggleEffect={handleToggleEffect}
+          wireframeMode={wireframeMode}
+          onToggleWireframe={() => setWireframeMode((prev) => !prev)}
+          paused={canvasPaused}
+          onTogglePaused={() => setCanvasPaused((prev) => !prev)}
+          onReset={handleCanvasReset}
+          onSurprise={handleSurprise}
+        />
+      )}
 
       {/* #10 — Technical Case Study Modal with Multi-Screenshot Gallery */}
       <ProjectModal
@@ -750,28 +760,7 @@ export default function Home() {
         onClose={() => setSelectedProjectIdx(null)}
       />
 
-      {/* #20 — Idle Meteor Shower NATI-BOT Wink */}
-      <AnimatePresence>
-        {idleWink && activeGame === "none" && (
-          <motion.button
-            type="button"
-            onClick={() => {
-              setIdleWink(false);
-              document.getElementById("ai-agent")?.scrollIntoView({ behavior: "smooth" });
-            }}
-            initial={{ opacity: 0, y: 14, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.94 }}
-            className="fixed bottom-16 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border accent-surface bg-zinc-950/94 px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-md cursor-pointer"
-          >
-            {isHe
-              ? "🌠 נהנה ממטר המטאורים? לחץ על 🎮 למשחק או דבר איתי 😉"
-              : "🌠 Enjoying the meteor shower? Try 🎮 Arcade or ask me anything 😉"}
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      {/* Floating Celebration / Rare Crystal Catch Toast */}
+      {/* Minimal Toast (Rare Crystal 1/3..3/3 & BOOM code only) */}
       <AnimatePresence>
         {bannerToast && (
           <motion.div
@@ -785,8 +774,16 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* CanvasUI Frame Layout */}
-      <div className="relative mx-auto w-full max-w-6xl">
+      {/* CanvasUI Frame Layout — smoothly glides away during full-screen games & dims peacefully during Midnight Meteor Shower */}
+      <div
+        className={`relative mx-auto w-full max-w-6xl transition-all duration-700 ${
+          activeGame !== "none"
+            ? "pointer-events-none scale-[0.96] opacity-0"
+            : idleAtmosphere
+            ? "opacity-25"
+            : "opacity-100 scale-100"
+        }`}
+      >
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 left-0 hidden md:block" />
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 right-0 hidden md:block" />
 

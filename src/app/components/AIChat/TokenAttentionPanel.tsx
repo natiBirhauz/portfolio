@@ -171,7 +171,7 @@ export default function TokenAttentionPanel({ text, isHe }: Props) {
             return (
               <div
                 key={node.id}
-                className={`truncate rounded-lg border px-1.5 py-1 text-center font-mono text-[10px] transition-all ${
+                className={`truncate rounded-lg border px-1 py-1 text-center font-mono text-[9px] sm:text-[10px] transition-all ${
                   isTop
                     ? "accent-chip-active font-bold shadow-sm"
                     : active

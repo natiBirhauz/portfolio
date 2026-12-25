@@ -60,42 +60,42 @@ export default function Navbar() {
       rafId = 0;
       const y = window.scrollY;
       setScrolled(y > 20);
+
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       if (progressBarRef.current) {
-        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0;
         progressBarRef.current.style.transform = `scaleX(${pct})`;
       }
+
+      // Accurate scroll-spy that ALWAYS reaches "contact" at bottom of page!
+      if (docHeight > 0 && y >= docHeight - 64) {
+        setActiveSection("contact");
+        return;
+      }
+
+      const threshold = window.innerHeight * 0.38;
+      let current: string = SECTION_IDS[0];
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= threshold) {
+          current = id;
+        }
+      }
+      setActiveSection(current);
     };
+
     const onScroll = () => {
       if (!rafId) rafId = requestAnimationFrame(updateScroll);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
     updateScroll();
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
     };
-  }, []);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target?.id) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      { rootMargin: "-25% 0px -55% 0px", threshold: [0.05, 0.2, 0.5] }
-    );
-
-    SECTION_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
   }, []);
 
   const navLinks = [
@@ -114,6 +114,7 @@ export default function Navbar() {
     e.preventDefault();
     if (isMobile) setMobileMenuOpen(false);
     const targetId = href.replace("#", "");
+    setActiveSection(targetId);
     const targetEl = document.getElementById(targetId);
     if (targetEl) {
       if (isMobile) {

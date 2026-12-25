@@ -5,9 +5,16 @@ import { motion, AnimatePresence } from "framer-motion";
 
 const SPLASH_KEY = "nati_cyber_splash_v1";
 
-export default function CyberSplash() {
-  const [visible, setVisible] = useState(false);
+interface Props {
+  /** Increment to replay the 0.8s Cyber Boot Splash (e.g. on background Reset) */
+  triggerKey?: number;
+}
 
+export default function CyberSplash({ triggerKey = 0 }: Props) {
+  const [visible, setVisible] = useState(false);
+  const [runId, setRunId] = useState(0);
+
+  // Initial once-per-session boot splash
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -19,15 +26,28 @@ export default function CyberSplash() {
       return;
     }
 
+    setRunId((r) => r + 1);
     setVisible(true);
     const timer = setTimeout(() => setVisible(false), 820);
     return () => clearTimeout(timer);
   }, []);
 
+  // Explicit replay on Reset button click
+  useEffect(() => {
+    if (triggerKey <= 0 || typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    setRunId((r) => r + 1);
+    setVisible(true);
+    const timer = setTimeout(() => setVisible(false), 820);
+    return () => clearTimeout(timer);
+  }, [triggerKey]);
+
   return (
     <AnimatePresence>
       {visible && (
         <motion.div
+          key={runId}
           aria-hidden="true"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.04 }}

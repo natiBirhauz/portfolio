@@ -29,7 +29,7 @@ export interface CanvasEffects {
   cursorTrail: boolean;
 }
 
-export type ActiveArcadeGame = "none" | "defender" | "stars" | "crystals";
+export type ActiveArcadeGame = "none" | "defender" | "stars";
 
 export interface ArcadeUpdateDetail {
   game: ActiveArcadeGame;
@@ -37,9 +37,17 @@ export interface ArcadeUpdateDetail {
   best: number;
   timeLeft: number;
   combo: number;
+  wave: number;
   progress: number;
   total: number;
+  customLinks: number;
   finished: boolean;
+}
+
+interface CustomStarLink {
+  a: number;
+  b: number;
+  pulse: number;
 }
 
 interface DefenderTarget {
@@ -387,11 +395,14 @@ export default function LowPolyCanvas({
   const defenderTargetsRef = useRef<DefenderTarget[]>([]);
   const lasersRef = useRef<LaserBeam[]>([]);
   const floatScoresRef = useRef<FloatScore[]>([]);
+  const customStarLinksRef = useRef<CustomStarLink[]>([]);
+  const selectedBgStarRef = useRef<number | null>(null);
   const arcadeStateRef = useRef({
     score: 0,
     best: 0,
     timeLeft: 30,
     combo: 0,
+    wave: 1,
     starStep: 0,
     finished: false,
     spawnAccum: 0,
@@ -452,6 +463,8 @@ export default function LowPolyCanvas({
     defenderTargetsRef.current = [];
     lasersRef.current = [];
     floatScoresRef.current = [];
+    customStarLinksRef.current = [];
+    selectedBgStarRef.current = null;
     let best = 0;
     try {
       best = parseInt(window.localStorage.getItem("nati_arcade_defender_best") || "0", 10) || 0;
@@ -462,23 +475,10 @@ export default function LowPolyCanvas({
     st.best = best;
     st.timeLeft = 30;
     st.combo = 0;
+    st.wave = 1;
     st.starStep = 0;
     st.finished = false;
     st.spawnAccum = 0;
-
-    if (activeGame === "crystals" && canvasRef.current) {
-      // Immediately populate 3 rare rainbow crystals in the viewport for instant hunting!
-      const w = canvasRef.current.width;
-      const h = canvasRef.current.height;
-      const rain = rainRef.current;
-      let rares = rain.filter((r) => r.pattern === "rare").length;
-      for (let i = 0; i < rain.length && rares < 3; i++) {
-        if (rain[i].pattern !== "rare") {
-          rain[i] = createRainShape(w, h * (0.14 + rares * 0.24), true);
-          rares++;
-        }
-      }
-    }
 
     if (activeGame !== "none") {
       window.dispatchEvent(
@@ -489,14 +489,16 @@ export default function LowPolyCanvas({
             best,
             timeLeft: 30,
             combo: 0,
+            wave: 1,
             progress: 0,
-            total: activeGame === "stars" ? NB_STAR_NODES.length : 3,
+            total: NB_STAR_NODES.length,
+            customLinks: 0,
             finished: false,
           },
         })
       );
     }
-  }, [activeGame, gameRestartSignal, createRainShape]);
+  }, [activeGame, gameRestartSignal]);
 
   const initRain = useCallback(
     (width: number, height: number, tier: InternalTier) => {
@@ -900,6 +902,7 @@ export default function LowPolyCanvas({
     let blackHoleCharge = 0;
     let lastActivityTime = performance.now();
     let isIdleShower = false;
+    let idleFade = 0;
 
     const markActive = () => {
       lastActivityTime = performance.now();
@@ -914,12 +917,17 @@ export default function LowPolyCanvas({
       const boxW = Math.min(760, width * 0.84);
       const boxH = Math.min(390, height * 0.56);
       const left = (width - boxW) * 0.5;
-      const top = Math.max(100, (height - boxH) * 0.46);
+      const top = Math.max(108, (height - boxH) * 0.48);
       return {
         x: left + node.nx * boxW,
         y: top + node.ny * boxH,
       };
     };
+
+    const getBgStarPos = (p: Point, curScrollY: number) => ({
+      x: p.x,
+      y: ((p.y - curScrollY * 0.26 * (p.radius ?? 0.8)) % height + height) % height,
+    });
 
     const emitArcadeUpdate = () => {
       const st = arcadeStateRef.current;
@@ -931,88 +939,203 @@ export default function LowPolyCanvas({
             best: st.best,
             timeLeft: Math.max(0, Math.ceil(st.timeLeft)),
             combo: st.combo,
+            wave: st.wave,
             progress: st.starStep,
-            total: activeGameRef.current === "stars" ? NB_STAR_NODES.length : 3,
+            total: NB_STAR_NODES.length,
+            customLinks: customStarLinksRef.current.length,
             finished: st.finished,
           },
         })
       );
     };
 
+    const addDefenderScore = (x: number, y: number, basePts: number, gold: boolean, customLabel?: string) => {
+      const st = arcadeStateRef.current;
+      st.combo += 1;
+      const mult = Math.min(5, 1 + Math.floor(st.combo / 3));
+      const pts = basePts * mult;
+      st.score += pts;
+      if (st.score > st.best) {
+        st.best = st.score;
+        try {
+          window.localStorage.setItem("nati_arcade_defender_best", String(st.best));
+        } catch {
+          // ignore
+        }
+      }
+      floatScoresRef.current.push({
+        x,
+        y,
+        text: customLabel || (mult > 1 ? `+${pts} x${mult}` : `+${pts}`),
+        life: 0,
+        maxLife: 0.8,
+        gold: gold || mult >= 3,
+      });
+    };
+
     const handleArcadeShot = (cx: number, cy: number) => {
       const game = activeGameRef.current;
       const st = arcadeStateRef.current;
-      if (st.finished) return;
 
       if (game === "defender") {
+        if (st.finished) return;
         let hitAny = false;
-        const targets = defenderTargetsRef.current;
-        for (let i = targets.length - 1; i >= 0; i--) {
-          const t = targets[i];
-          const dx = t.x - cx;
-          const dy = t.y - cy;
-          const hitR = t.r + 22;
+
+        // 1. Check ALL falling 3D polyhedra on screen! (Rare Crystal = EMP Screen Clear!)
+        const rain = rainRef.current;
+        for (let i = 0; i < rain.length; i++) {
+          const s = rain[i];
+          const dx = s.x - cx;
+          const dy = s.y - cy;
+          const hitR = Math.max(26, s.baseScale * s.z * 1.15);
           if (dx * dx + dy * dy <= hitR * hitR) {
             hitAny = true;
-            st.combo += 1;
-            const mult = Math.min(4, 1 + Math.floor(st.combo / 4));
-            const pts = (t.gold ? 25 : 10) * mult;
-            st.score += pts;
-            if (st.score > st.best) {
-              st.best = st.score;
-              try {
-                window.localStorage.setItem("nati_arcade_defender_best", String(st.best));
-              } catch {
-                // ignore
+            const sx = s.x;
+            const sy = s.y;
+            const wasRare = s.pattern === "rare";
+            const wasNested = s.pattern === "nested";
+
+            const hasOtherRare = rain.some((r, idx) => idx !== i && r.pattern === "rare");
+            rain[i] = createRainShape(width, -90, wasRare && !hasOtherRare);
+
+            if (wasRare) {
+              // RAINBOW CRYSTAL EMP SHOCKWAVE — clears & scores all nearby targets & shapes!
+              let empBonus = 60;
+              const targets = defenderTargetsRef.current;
+              for (let k = targets.length - 1; k >= 0; k--) {
+                const tk = targets[k];
+                if (Math.hypot(tk.x - sx, tk.y - sy) < 420) {
+                  empBonus += tk.gold ? 30 : 15;
+                  spawnBurst(tk.x, tk.y, true);
+                  targets.splice(k, 1);
+                }
               }
+              for (let r = 0; r < 3; r++) {
+                ringsRef.current.push({
+                  x: sx,
+                  y: sy,
+                  radius: 16 + r * 24,
+                  maxRadius: 480 + r * 80,
+                  alpha: 0.9,
+                  hueShift: r * 70,
+                });
+              }
+              addDefenderScore(sx, sy, empBonus, true, `⚡ EMP +${empBonus}!`);
+              spawnBurst(sx, sy, true);
+            } else {
+              addDefenderScore(sx, sy, wasNested ? 25 : 15, wasNested);
+              spawnBurst(sx, sy, wasNested);
             }
-            floatScoresRef.current.push({
-              x: t.x,
-              y: t.y,
-              text: mult > 1 ? `+${pts} x${mult}` : `+${pts}`,
-              life: 0,
-              maxLife: 0.75,
-              gold: t.gold || mult >= 3,
-            });
-            spawnBurst(t.x, t.y, t.gold);
-            targets.splice(i, 1);
             break;
           }
         }
+
+        // 2. Check dedicated Arcade Targets
+        if (!hitAny) {
+          const targets = defenderTargetsRef.current;
+          for (let i = targets.length - 1; i >= 0; i--) {
+            const t = targets[i];
+            const dx = t.x - cx;
+            const dy = t.y - cy;
+            const hitR = t.r + 22;
+            if (dx * dx + dy * dy <= hitR * hitR) {
+              hitAny = true;
+              addDefenderScore(t.x, t.y, t.gold ? 30 : 10, t.gold);
+              spawnBurst(t.x, t.y, t.gold);
+              targets.splice(i, 1);
+              break;
+            }
+          }
+        }
+
         if (!hitAny) st.combo = 0;
 
         lasersRef.current.push({
           x1: width * 0.5,
-          y1: height - 24,
+          y1: height - 26,
           x2: cx,
           y2: cy,
           life: 0,
-          maxLife: 0.16,
+          maxLife: 0.17,
           hit: hitAny,
         });
         emitArcadeUpdate();
       } else if (game === "stars") {
-        if (st.starStep >= NB_STAR_NODES.length) return;
-        const target = getStarScreenPos(st.starStep);
-        const dx = target.x - cx;
-        const dy = target.y - cy;
-        if (dx * dx + dy * dy <= 52 * 52) {
-          st.starStep += 1;
-          spawnBurst(target.x, target.y, st.starStep === NB_STAR_NODES.length);
-          if (st.starStep >= NB_STAR_NODES.length) {
-            st.finished = true;
-            // Celebratory fireworks across the completed NB constellation!
-            for (let k = 0; k < 4; k++) {
-              setTimeout(() => {
-                spawnBurst(
-                  width * (0.24 + k * 0.18),
-                  height * (0.28 + (k % 2) * 0.22),
-                  true
-                );
-              }, k * 140);
+        // 1. Check pulsing NB Anchor Star first
+        if (!st.finished && st.starStep < NB_STAR_NODES.length) {
+          const target = getStarScreenPos(st.starStep);
+          const dx = target.x - cx;
+          const dy = target.y - cy;
+          if (dx * dx + dy * dy <= 50 * 50) {
+            st.starStep += 1;
+            selectedBgStarRef.current = null;
+            spawnBurst(target.x, target.y, st.starStep === NB_STAR_NODES.length);
+            if (st.starStep >= NB_STAR_NODES.length) {
+              st.finished = true;
+              for (let k = 0; k < 4; k++) {
+                setTimeout(() => {
+                  spawnBurst(
+                    width * (0.24 + k * 0.18),
+                    height * (0.28 + (k % 2) * 0.22),
+                    true
+                  );
+                }, k * 140);
+              }
             }
+            emitArcadeUpdate();
+            return;
           }
-          emitArcadeUpdate();
+        }
+
+        // 2. Free Interactive Starfield Sandbox — click ANY background stars to weave constellations!
+        const pts = pointsRef.current;
+        const curScrollY = window.scrollY || 0;
+        let closestIdx = -1;
+        let bestDistSq = 46 * 46;
+        for (let i = 0; i < pts.length; i++) {
+          const pos = getBgStarPos(pts[i], curScrollY);
+          const dx = pos.x - cx;
+          const dy = pos.y - cy;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            closestIdx = i;
+          }
+        }
+
+        if (closestIdx >= 0) {
+          const prevIdx = selectedBgStarRef.current;
+          const hitPos = getBgStarPos(pts[closestIdx], curScrollY);
+          if (prevIdx !== null && prevIdx !== closestIdx) {
+            const exists = customStarLinksRef.current.some(
+              (l) =>
+                (l.a === prevIdx && l.b === closestIdx) ||
+                (l.a === closestIdx && l.b === prevIdx)
+            );
+            if (!exists) {
+              customStarLinksRef.current.push({
+                a: prevIdx,
+                b: closestIdx,
+                pulse: Math.random(),
+              });
+            }
+            spawnBurst(hitPos.x, hitPos.y, false);
+            selectedBgStarRef.current = closestIdx;
+            emitArcadeUpdate();
+          } else {
+            selectedBgStarRef.current = closestIdx;
+            ringsRef.current.push({
+              x: hitPos.x,
+              y: hitPos.y,
+              radius: 6,
+              maxRadius: 55,
+              alpha: 0.75,
+              hueShift: 25,
+            });
+          }
+        } else {
+          // Click empty sky to lift pen and start a separate constellation!
+          selectedBgStarRef.current = null;
         }
       }
     };
@@ -2084,29 +2207,69 @@ export default function LowPolyCanvas({
         ctx.stroke();
       }
 
-      // LAYER 2.5: SHOOTING COMETS + #20 IDLE METEOR SHOWER
+      // LAYER 2.5: SHOOTING COMETS + TRUE ATMOSPHERIC MIDNIGHT METEOR SHOWER (#20)
       if (!isPaused && activeGameRef.current === "none") {
         const idleMs = time - lastActivityTime;
-        if (idleMs > 25000 && !isIdleShower) {
+        if (idleMs > 18000 && !isIdleShower) {
           isIdleShower = true;
           nextCometTime = time;
           window.dispatchEvent(new CustomEvent("canvas-idle-change", { detail: { idle: true } }));
         }
+      }
+      const targetIdleFade = isIdleShower && activeGameRef.current === "none" ? 1 : 0;
+      idleFade = lerp(idleFade, targetIdleFade, Math.min(1, dt * (targetIdleFade > 0 ? 1.4 : 4.5)));
 
-        const maxComets = isIdleShower ? 5 : 1;
+      // Deepen the entire night sky when the Meteor Shower ambiance begins!
+      if (idleFade > 0.01) {
+        const skyGrad = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.35,
+          width * 0.08,
+          width * 0.5,
+          height * 0.5,
+          Math.max(width, height) * 0.82
+        );
+        skyGrad.addColorStop(0, `rgba(6, 10, 26, ${(0.52 * idleFade).toFixed(3)})`);
+        skyGrad.addColorStop(0.6, `rgba(4, 6, 16, ${(0.72 * idleFade).toFixed(3)})`);
+        skyGrad.addColorStop(1, `rgba(2, 3, 9, ${(0.86 * idleFade).toFixed(3)})`);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Twinkling deep-night observatory stardust
+        for (let s = 0; s < 36; s++) {
+          const sx = ((s * 197.3 + 41) % 1000) * 0.001 * width;
+          const sy = ((s * 313.7 + 83) % 1000) * 0.001 * height * 0.82;
+          const tw = (0.28 + 0.72 * Math.abs(Math.sin(timeSec * (1.2 + (s % 4) * 0.4) + s))) * idleFade;
+          ctx.fillStyle = `rgba(226, 238, 255, ${(tw * 0.75).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s % 5 === 0 ? 1.6 : 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (!isPaused && activeGameRef.current === "none") {
+        const maxComets = isIdleShower ? 7 : 1;
         if (cometsRef.current.length < maxComets && time >= nextCometTime) {
-          const fromLeft = isIdleShower ? Math.random() < 0.72 : Math.random() < 0.5;
+          const fromLeft = isIdleShower ? Math.random() < 0.85 : Math.random() < 0.5;
+          const startX = isIdleShower
+            ? fromLeft
+              ? Math.random() * width * 0.65 - 60
+              : width * (0.35 + Math.random() * 0.65) + 60
+            : fromLeft
+            ? -40
+            : width + 40;
+          const startY = isIdleShower ? -20 + Math.random() * height * 0.36 : height * (0.08 + Math.random() * 0.35);
           cometsRef.current.push({
-            x: fromLeft ? -40 : width + 40,
-            y: height * (0.05 + Math.random() * 0.42),
-            vx: (fromLeft ? 1 : -1) * (520 + Math.random() * 280),
-            vy: 130 + Math.random() * 140,
+            x: startX,
+            y: startY,
+            vx: (fromLeft ? 1 : -1) * (540 + Math.random() * 340),
+            vy: (isIdleShower ? 210 : 130) + Math.random() * 170,
             life: 0,
-            maxLife: 1.35 + Math.random() * 0.35,
-            hue: (lc.hueBase + (isIdleShower ? Math.random() * 90 : 40)) % 360,
+            maxLife: isIdleShower ? 1.05 + Math.random() * 0.45 : 1.4,
+            hue: (lc.hueBase + (isIdleShower ? (Math.random() - 0.5) * 110 : 40) + 360) % 360,
           });
           nextCometTime = isIdleShower
-            ? time + 950 + Math.random() * 1100
+            ? time + 380 + Math.random() * 560
             : time + 16000 + Math.random() * 14000;
         }
       }
@@ -2121,26 +2284,42 @@ export default function LowPolyCanvas({
             c.y += c.vy * dt;
           }
           const progress = c.life / c.maxLife;
-          if (progress < 1 && c.x > -160 && c.x < width + 160 && c.y < height + 100) {
-            const alpha = Math.sin(progress * Math.PI) * 0.88;
-            const tailX = c.x - c.vx * 0.16;
-            const tailY = c.y - c.vy * 0.16;
-            const grad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
-            grad.addColorStop(0, `hsla(${c.hue | 0}, 95%, 82%, ${alpha.toFixed(2)})`);
-            grad.addColorStop(0.4, `hsla(${c.hue | 0}, 90%, 60%, ${(alpha * 0.45).toFixed(2)})`);
-            grad.addColorStop(1, `hsla(${c.hue | 0}, 90%, 60%, 0)`);
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 2.2;
+          if (progress < 1 && c.x > -240 && c.x < width + 240 && c.y < height + 160) {
+            const alpha = Math.sin(progress * Math.PI) * (isIdleShower ? 0.98 : 0.88);
+            const tailScale = isIdleShower ? 0.25 : 0.16;
+            const tailX = c.x - c.vx * tailScale;
+            const tailY = c.y - c.vy * tailScale;
+
+            // Outer ionized glow trail
+            const glowGrad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
+            glowGrad.addColorStop(0, `hsla(${c.hue | 0}, 95%, 78%, ${(alpha * 0.72).toFixed(2)})`);
+            glowGrad.addColorStop(0.45, `hsla(${c.hue | 0}, 90%, 58%, ${(alpha * 0.34).toFixed(2)})`);
+            glowGrad.addColorStop(1, `hsla(${c.hue | 0}, 90%, 55%, 0)`);
+            ctx.strokeStyle = glowGrad;
+            ctx.lineWidth = isIdleShower ? 5.5 : 3.2;
             ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(c.x, c.y);
+            ctx.lineTo(tailX, tailY);
+            ctx.stroke();
+
+            // White-hot crisp inner meteor streak
+            const coreGrad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
+            coreGrad.addColorStop(0, `rgba(255,255,255,${alpha.toFixed(2)})`);
+            coreGrad.addColorStop(0.5, `hsla(${c.hue | 0}, 95%, 82%, ${(alpha * 0.6).toFixed(2)})`);
+            coreGrad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.strokeStyle = coreGrad;
+            ctx.lineWidth = isIdleShower ? 2.2 : 1.5;
             ctx.beginPath();
             ctx.moveTo(c.x, c.y);
             ctx.lineTo(tailX, tailY);
             ctx.stroke();
             ctx.lineCap = "butt";
 
+            // Luminous meteor head + sparkle flare
             ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
             ctx.beginPath();
-            ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
+            ctx.arc(c.x, c.y, isIdleShower ? 3.4 : 2.5, 0, Math.PI * 2);
             ctx.fill();
             nextComets.push(c);
           }
@@ -2148,13 +2327,14 @@ export default function LowPolyCanvas({
         cometsRef.current = nextComets;
       }
 
-      // LAYER 2.8: INTEGRATED MINI-ARCADE GAMES (#1 POLYGON DEFENDER & #15 CONNECT THE STARS NB)
+      // LAYER 2.8: FULL-SCREEN INTEGRATED ARCADE GAMES (#1 POLYGON DEFENDER & #15 STAR ARCHITECT)
       const curGame = activeGameRef.current;
       if (curGame === "defender") {
         const st = arcadeStateRef.current;
         if (!st.finished && !isPaused) {
           const prevSec = Math.ceil(st.timeLeft);
           st.timeLeft = Math.max(0, st.timeLeft - dt);
+          st.wave = st.timeLeft > 20 ? 1 : st.timeLeft > 10 ? 2 : 3;
           if (Math.ceil(st.timeLeft) !== prevSec) {
             if (st.timeLeft <= 0) {
               st.finished = true;
@@ -2163,25 +2343,42 @@ export default function LowPolyCanvas({
             emitArcadeUpdate();
           }
 
+          const spawnEvery = st.wave === 1 ? 0.78 : st.wave === 2 ? 0.58 : 0.44;
           st.spawnAccum += dt;
-          if (st.spawnAccum >= 0.72 && defenderTargetsRef.current.length < 10) {
+          if (st.spawnAccum >= spawnEvery && defenderTargetsRef.current.length < 12) {
             st.spawnAccum = 0;
-            const gold = Math.random() < 0.22;
+            const gold = Math.random() < (st.wave === 3 ? 0.32 : 0.22);
             defenderTargetsRef.current.push({
               x: 60 + Math.random() * Math.max(80, width - 120),
               y: -36,
-              vx: (Math.random() - 0.5) * (gold ? 130 : 75),
-              vy: (gold ? 125 : 72) + Math.random() * 55,
+              vx: (Math.random() - 0.5) * (gold ? 155 : 85),
+              vy: (gold ? 135 : 75) + st.wave * 18 + Math.random() * 55,
               r: gold ? 22 : 28 + Math.random() * 10,
               rot: Math.random() * Math.PI * 2,
-              vrot: (Math.random() - 0.5) * 3.2,
+              vrot: (Math.random() - 0.5) * 3.4,
               sides: gold ? 4 : 5 + Math.floor(Math.random() * 3),
               gold,
             });
           }
         }
 
-        // Render & update targets
+        // Subtle lock-on brackets around shootable falling 3D shapes so players immediately know they can blast them!
+        const shapes = rainRef.current;
+        for (let i = 0; i < shapes.length; i++) {
+          const s = shapes[i];
+          if (s.y < 10 || s.y > height - 20) continue;
+          const r = s.baseScale * s.z * 1.1;
+          ctx.strokeStyle =
+            s.pattern === "rare"
+              ? `hsla(${s.rareHue | 0}, 95%, 68%, 0.72)`
+              : `rgba(${ar},${ag},${ab},0.28)`;
+          ctx.lineWidth = s.pattern === "rare" ? 1.8 : 1;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Render & update dedicated arcade targets
         const nextTargets: DefenderTarget[] = [];
         for (let i = 0; i < defenderTargetsRef.current.length; i++) {
           const t = defenderTargetsRef.current[i];
@@ -2204,16 +2401,15 @@ export default function LowPolyCanvas({
               else ctx.lineTo(px, py);
             }
             ctx.closePath();
-            ctx.fillStyle = t.gold ? "rgba(251,191,36,0.24)" : `rgba(${sr},${sg},${sb},0.22)`;
+            ctx.fillStyle = t.gold ? "rgba(251,191,36,0.26)" : `rgba(${sr},${sg},${sb},0.24)`;
             ctx.fill();
-            ctx.strokeStyle = t.gold ? "rgba(253,224,71,0.95)" : `rgba(${ar},${ag},${ab},0.95)`;
+            ctx.strokeStyle = t.gold ? "rgba(253,224,71,0.96)" : `rgba(${ar},${ag},${ab},0.96)`;
             ctx.lineWidth = 2.2;
             ctx.stroke();
 
-            // Inner bullseye dot
             ctx.fillStyle = t.gold ? "#fef08a" : "#ffffff";
             ctx.beginPath();
-            ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+            ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
             nextTargets.push(t);
@@ -2221,17 +2417,48 @@ export default function LowPolyCanvas({
         }
         defenderTargetsRef.current = nextTargets;
 
-        // Render laser beams
+        // Rotating Cyber Laser Turret at bottom center tracking mouse aim!
+        const turretX = width * 0.5;
+        const turretY = height - 24;
+        const aimAngle = mouse.active
+          ? Math.atan2(mouse.y - turretY, mouse.x - turretX)
+          : -Math.PI / 2;
+        ctx.save();
+        ctx.translate(turretX, turretY);
+        ctx.rotate(aimAngle);
+        ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.95)`;
+        ctx.fillStyle = "rgba(10, 14, 24, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(8, -4);
+        ctx.lineTo(28, -4);
+        ctx.moveTo(8, 4);
+        ctx.lineTo(28, 4);
+        ctx.stroke();
+        ctx.restore();
+
+        // Render twin-core laser beams
         const nextLasers: LaserBeam[] = [];
         for (let i = 0; i < lasersRef.current.length; i++) {
           const l = lasersRef.current[i];
           l.life += dt;
           if (l.life < l.maxLife) {
             const alpha = 1 - l.life / l.maxLife;
-            ctx.strokeStyle = l.hit
-              ? `rgba(255,255,255,${alpha.toFixed(2)})`
-              : `rgba(${ar},${ag},${ab},${(alpha * 0.85).toFixed(2)})`;
-            ctx.lineWidth = l.hit ? 3.5 : 2;
+            ctx.strokeStyle = `rgba(${ar},${ag},${ab},${(alpha * 0.7).toFixed(2)})`;
+            ctx.lineWidth = l.hit ? 7 : 4.5;
+            ctx.beginPath();
+            ctx.moveTo(l.x1, l.y1);
+            ctx.lineTo(l.x2, l.y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+            ctx.lineWidth = l.hit ? 2.4 : 1.5;
             ctx.beginPath();
             ctx.moveTo(l.x1, l.y1);
             ctx.lineTo(l.x2, l.y2);
@@ -2248,7 +2475,7 @@ export default function LowPolyCanvas({
         for (let i = 0; i < floatScoresRef.current.length; i++) {
           const f = floatScoresRef.current[i];
           f.life += dt;
-          f.y -= 48 * dt;
+          f.y -= 50 * dt;
           if (f.life < f.maxLife) {
             const alpha = 1 - f.life / f.maxLife;
             ctx.fillStyle = f.gold
@@ -2263,7 +2490,7 @@ export default function LowPolyCanvas({
 
         // Crisp aiming crosshair at mouse cursor
         if (mouse.active && !st.finished) {
-          ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.9)`;
+          ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.92)`;
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.arc(mouse.x, mouse.y, 16, 0, Math.PI * 2);
@@ -2281,7 +2508,61 @@ export default function LowPolyCanvas({
         const st = arcadeStateRef.current;
         const positions = NB_STAR_NODES.map((_, idx) => getStarScreenPos(idx));
 
-        // Faint dashed blueprint guide for the NB constellation
+        // 1. Render user-woven Custom Background Star Constellations with traveling starlight pulses!
+        const links = customStarLinksRef.current;
+        for (let i = 0; i < links.length; i++) {
+          const link = links[i];
+          const pa = points[link.a];
+          const pb = points[link.b];
+          if (!pa || !pb) continue;
+          const posA = getBgStarPos(pa, scrollY);
+          const posB = getBgStarPos(pb, scrollY);
+          if (!isPaused) link.pulse = (link.pulse + dt * 0.45) % 1;
+
+          ctx.strokeStyle = `rgba(${sr},${sg},${sb},0.75)`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(posA.x, posA.y);
+          ctx.lineTo(posB.x, posB.y);
+          ctx.stroke();
+
+          // Traveling starlight pulse along woven line
+          const px = posA.x + (posB.x - posA.x) * link.pulse;
+          const py = posA.y + (posB.y - posA.y) * link.pulse;
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.beginPath();
+          ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Highlight anchored star endpoints
+          ctx.fillStyle = `rgba(${ar},${ag},${ab},0.95)`;
+          ctx.beginPath();
+          ctx.arc(posA.x, posA.y, 4.2, 0, Math.PI * 2);
+          ctx.arc(posB.x, posB.y, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Live preview laser thread from currently anchored background star to mouse cursor!
+        const anchoredIdx = selectedBgStarRef.current;
+        if (anchoredIdx !== null && points[anchoredIdx] && mouse.active) {
+          const aPos = getBgStarPos(points[anchoredIdx], scrollY);
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.78)`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(aPos.x, aPos.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(aPos.x, aPos.y, 10 + Math.sin(timeSec * 5) * 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 2. Faint dashed blueprint guide for the NB constellation
         ctx.setLineDash([4, 6]);
         ctx.strokeStyle = `rgba(${sr},${sg},${sb},0.22)`;
         ctx.lineWidth = 1.2;
@@ -2291,16 +2572,15 @@ export default function LowPolyCanvas({
           ctx.moveTo(positions[i - 1].x, positions[i - 1].y);
           ctx.lineTo(positions[i].x, positions[i].y);
         }
-        // Close B top loop visually
         ctx.moveTo(positions[10].x, positions[10].y);
         ctx.lineTo(positions[4].x, positions[4].y);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Bright completed constellation lines
+        // Bright completed NB constellation lines
         if (st.starStep > 1) {
           ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.95)`;
-          ctx.lineWidth = 2.8;
+          ctx.lineWidth = 3;
           ctx.beginPath();
           for (let i = 1; i < st.starStep; i++) {
             if (NB_STAR_NODES[i].letter !== NB_STAR_NODES[i - 1].letter) continue;
@@ -2314,7 +2594,7 @@ export default function LowPolyCanvas({
           ctx.stroke();
         }
 
-        // Draw all 11 stars + pulsing target ring on the active next star!
+        // Draw all 11 NB stars + pulsing lock-on ring on next star
         for (let i = 0; i < positions.length; i++) {
           const pos = positions[i];
           const done = i < st.starStep;
@@ -2441,9 +2721,9 @@ export default function LowPolyCanvas({
 
   return (
     <div
-      className={`fixed inset-0 overflow-hidden transition-colors duration-300 ${
+      className={`fixed inset-0 overflow-hidden transition-colors duration-500 ${
         isInteractiveGame
-          ? "pointer-events-auto z-[45] bg-black/45 cursor-crosshair"
+          ? "pointer-events-auto z-[55] bg-[#04060d]/82 cursor-crosshair"
           : "pointer-events-none z-[1]"
       }`}
     >

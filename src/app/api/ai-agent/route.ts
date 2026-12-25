@@ -103,7 +103,7 @@ function generateLocalAnswer(
   const eq = effectiveQuery.toLowerCase();
 
   // 0. Live Agent UI Control Commands (NATI-BOT actually controls the portfolio!)
-  const wantsChange = /שנה|החלף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תעשה|change|switch|turn on|set |show me|scroll|open |launch|make it|boom|בום|פיצוץ|זיקוקים/.test(
+  const wantsChange = /שנה|החלף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תעשה|מצב |צבע |רקע |change|switch|turn on|set |show me|scroll|open |launch|make it|mode |color |theme |boom|בום|פיצוץ|זיקוקים/.test(
     q
   );
   if (wantsChange) {

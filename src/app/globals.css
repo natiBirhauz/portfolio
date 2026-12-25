@@ -131,34 +131,97 @@ body {
   opacity: 1;
 }
 
-/* Hologram scanline sweep during avatar 3D flip */
-@keyframes hologram-sweep {
+/* Razor-sharp Cyber Hologram Scanline + CRT Grid + Ring Pulse on Avatar Flip */
+@keyframes hologram-beam-sweep {
   0% {
-    transform: translateY(-120%);
+    top: -12%;
     opacity: 0;
   }
-  25% {
+  10% {
+    opacity: 1;
+  }
+  48% {
+    top: 106%;
+    opacity: 1;
+  }
+  52% {
+    top: 106%;
     opacity: 0.9;
   }
-  75% {
-    opacity: 0.9;
+  90% {
+    top: -10%;
+    opacity: 0.85;
   }
   100% {
-    transform: translateY(130%);
+    top: -14%;
     opacity: 0;
   }
 }
 
-.hologram-scanline {
+@keyframes hologram-grid-flash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.92;
+  }
+  55% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hologram-ring-pulse {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+.hologram-grid {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(var(--accent-rgb), 0.24) 0px,
+      rgba(var(--accent-rgb), 0.24) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    radial-gradient(circle at center, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-2-rgb), 0.34));
+  mix-blend-mode: screen;
+  animation: hologram-grid-flash 950ms ease-out forwards;
+}
+
+.hologram-laser {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  height: 4px;
   background: linear-gradient(
-    to bottom,
+    90deg,
     transparent,
-    rgba(var(--accent-rgb), 0.55) 45%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(var(--accent-2-rgb), 0.55) 55%,
+    var(--accent-light) 20%,
+    #ffffff 50%,
+    var(--accent-light) 80%,
     transparent
   );
-  animation: hologram-sweep 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  box-shadow:
+    0 0 12px 3px #ffffff,
+    0 0 24px 6px var(--accent-light),
+    0 0 42px 10px var(--accent);
+  animation: hologram-beam-sweep 920ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hologram-ring {
+  border: 2px solid var(--accent-light);
+  box-shadow: 0 0 22px var(--accent), inset 0 0 18px var(--accent);
+  animation: hologram-ring-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Smooth Ken Burns live motion preview on project card hover */
@@ -262,7 +325,9 @@ body {
   .animate-ping,
   .animate-bounce,
   .avatar-conic-aura,
-  .hologram-scanline,
+  .hologram-grid,
+  .hologram-laser,
+  .hologram-ring,
   .group:hover .project-hover-motion {
     animation: none !important;
   }

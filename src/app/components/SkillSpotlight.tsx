@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, PanInfo } from "framer-motion";
+import ScrambleText from "./ScrambleText";
 import { useLang } from "../context/LangContext";
 
 const CARD_COLORS = [
@@ -100,7 +101,7 @@ export default function SkillSpotlight() {
             {t.skillsSection.eyebrow}
           </p>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white mb-2.5">
-            {t.skillsSection.heading}
+            <ScrambleText text={t.skillsSection.heading} triggerOnView frames={18} />
           </h2>
           <p className="text-sm sm:text-base text-zinc-400 max-w-xl mx-auto font-normal">
             {t.skillsSection.intro}
@@ -112,8 +113,7 @@ export default function SkillSpotlight() {
           onPanStart={handlePanStart}
           onPan={handlePan}
           onPanEnd={handlePanEnd}
-          className="relative flex w-full items-center justify-center select-none touch-pan-y cursor-grab active:cursor-grabbing"
-          style={{ height: 278 }}
+          className="relative flex w-full items-center justify-center select-none touch-pan-y cursor-grab active:cursor-grabbing min-h-[298px] sm:min-h-[282px]"
         >
           {items.map((item, i) => {
             const diff = i - activeIdx;

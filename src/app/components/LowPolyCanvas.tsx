@@ -678,10 +678,11 @@ export default function LowPolyCanvas({
         const dx = s.x - cx;
         const dy = s.y - cy;
         const distSq = dx * dx + dy * dy;
-        const hitRadius = s.baseScale * s.z * 1.4;
+        const hitRadius = s.baseScale * s.z * 1.45;
         if (s.pattern === "rare" && distSq < hitRadius * hitRadius) {
           hitRare = true;
-          rain[i] = createRainShape(width, -80, false);
+          const hasOtherRare = rain.some((r, idx) => idx !== i && r.pattern === "rare");
+          rain[i] = createRainShape(width, -110, !hasOtherRare);
           window.dispatchEvent(new Event("canvas-rare-catch"));
           continue;
         }
@@ -745,13 +746,16 @@ export default function LowPolyCanvas({
       return Boolean(target.closest("button, a, input, textarea, select, [role='button']"));
     };
 
+    let autoEcoLocked = false;
     const handleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         if (!canvas) return;
         width = canvas.width = window.innerWidth;
         height = canvas.height = window.innerHeight;
-        if (width < 768) tierRef.current = "eco";
+        if (!autoEcoLocked) {
+          tierRef.current = width < 768 || cores <= 4 ? "eco" : "standard";
+        }
         initGeometry(width, height, tierRef.current);
         initRain(width, height, tierRef.current);
       }, 140);
@@ -839,6 +843,8 @@ export default function LowPolyCanvas({
     let nextCometTime = lastTime + 9000 + Math.random() * 10000;
     let dynamicHue = liveColorRef.current.hueBase;
     let lowFpsStreak = 0;
+    let prevScrollY = window.scrollY || 0;
+    let smoothScrollVel = 0;
     let hidden = document.visibilityState === "hidden";
 
     const handleVisibility = () => {
@@ -929,7 +935,12 @@ export default function LowPolyCanvas({
       if (dashed) ctx.setLineDash([]);
     };
 
-    const drawMixed3DRain = (dt: number, lc: LiveColorState, isPaused: boolean) => {
+    const drawMixed3DRain = (
+      dt: number,
+      lc: LiveColorState,
+      isPaused: boolean,
+      scrollParallax: number
+    ) => {
       const shapes = rainRef.current;
       const r1 = lc.strokeRgb[0] | 0;
       const g1 = lc.strokeRgb[1] | 0;
@@ -958,17 +969,18 @@ export default function LowPolyCanvas({
           s.vrx = lerp(s.vrx, Math.sign(s.vrx || 1) * 0.55, Math.min(1, dt * 1.2));
           s.vry = lerp(s.vry, Math.sign(s.vry || 1) * 0.55, Math.min(1, dt * 1.2));
 
+          // #4 — Kinetic 3D depth parallax & spin reaction to page scroll!
           s.x += s.vx * dt;
-          s.y += s.vy * dt;
-          s.rx += s.vrx * dt;
-          s.ry += s.vry * dt;
+          s.y += s.vy * dt - scrollParallax * s.z * 0.48;
+          s.rx += (s.vrx + scrollParallax * 0.015) * dt;
+          s.ry += (s.vry - scrollParallax * 0.012) * dt;
           s.rz += s.vrz * dt;
           if (s.pattern === "rare") s.rareHue = (s.rareHue + dt * 95) % 360;
 
           const pad = 95;
           if (s.y > height + pad) {
-            // Respawn with a fresh randomized mix & pattern (chance of rare Easter egg!)
-            shapes[i] = createRainShape(width, -pad, false);
+            const hasOtherRare = shapes.some((r, idx) => idx !== i && r.pattern === "rare");
+            shapes[i] = createRainShape(width, -pad, !hasOtherRare && Math.random() < 0.45);
             continue;
           } else if (s.y < -pad * 1.5) {
             s.y = height + pad * 0.5;
@@ -982,16 +994,22 @@ export default function LowPolyCanvas({
         const lineW = s.z > 1.05 ? 1.5 : 1.15;
 
         if (s.pattern === "rare") {
-          // Rare Prismatic Easter Egg Crystal: shifting rainbow hue + inner counter-rotating gem!
-          const [rr, rg, rb] = hslToRgb(s.rareHue, 90, 62);
-          const [ir, ig, ib] = hslToRgb((s.rareHue + 120) % 360, 92, 68);
+          // Rare Prismatic Easter Egg Crystal: shifting rainbow hue + collectible halo + inner gem!
+          const [rr, rg, rb] = hslToRgb(s.rareHue, 92, 64);
+          const [ir, ig, ib] = hslToRgb((s.rareHue + 120) % 360, 94, 70);
+          ctx.strokeStyle = `rgba(${rr},${rg},${rb},0.35)`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, scale * 1.12, 0, Math.PI * 2);
+          ctx.stroke();
+
           projectAndDrawPoly(
             s.x, s.y, s.rx, s.ry, s.rz, scale, 3,
-            rr, rg, rb, true, false, 0.92, 1.65
+            rr, rg, rb, true, false, 0.96, 1.75
           );
           projectAndDrawPoly(
             s.x, s.y, -s.rx * 1.6, -s.ry * 1.6, s.rz, scale * 0.48, 1,
-            ir, ig, ib, true, false, 0.88, 1.2
+            ir, ig, ib, true, false, 0.92, 1.25
           );
         } else if (s.pattern === "nested") {
           // Special Nested Pattern: outer cube shell + glowing inner spinning diamond!
@@ -1047,6 +1065,7 @@ export default function LowPolyCanvas({
           if (measuredFps > 0 && measuredFps < 34) {
             lowFpsStreak++;
             if (lowFpsStreak >= 2) {
+              autoEcoLocked = true;
               tierRef.current = "eco";
               initGeometry(width, height, "eco");
               initRain(width, height, "eco");
@@ -1116,11 +1135,15 @@ export default function LowPolyCanvas({
         ctx.clearRect(0, 0, width, height);
       }
 
-      // Scroll-reactive ambient depth & gentle light vertical sweep (zero scroll listener!)
+      // #4 — Clearly visible Scroll-Reactive Depth, Kinetic Velocity & Chromatic Drift!
       const scrollY = window.scrollY || 0;
+      const rawScrollDelta = Math.max(-55, Math.min(55, scrollY - prevScrollY));
+      prevScrollY = scrollY;
+      smoothScrollVel = lerp(smoothScrollVel, rawScrollDelta, 0.28);
+      const scrollEnergy = Math.min(1, Math.abs(smoothScrollVel) / 22);
       const docSpan = Math.max(1, document.documentElement.scrollHeight - height);
       const scrollRatio = Math.min(1, Math.max(0, scrollY / docSpan));
-      const scrollHueTilt = scrollRatio * 18;
+      const scrollHueTilt = !isDynamicFlow && curPalette !== "mono" ? scrollRatio * 72 : 0;
 
       let lightX: number;
       let lightY: number;
@@ -1131,21 +1154,52 @@ export default function LowPolyCanvas({
         lightX = gyroRef.current.nx * width;
         lightY = gyroRef.current.ny * height;
       } else {
-        lightX = width * (0.5 + Math.cos(timeSec * 0.28 + scrollRatio * 2.2) * 0.28);
-        lightY = height * (0.26 + scrollRatio * 0.42 + Math.sin(timeSec * 0.34) * 0.14);
+        lightX = width * (0.5 + Math.cos(timeSec * 0.28 + scrollRatio * 2.6) * 0.3);
+        lightY = height * (0.18 + scrollRatio * 0.64 + Math.sin(timeSec * 0.34) * 0.1);
       }
 
-      const sr = lc.strokeRgb[0] | 0;
-      const sg = lc.strokeRgb[1] | 0;
-      const sb = lc.strokeRgb[2] | 0;
-      const ar = lc.altRgb[0] | 0;
-      const ag = lc.altRgb[1] | 0;
-      const ab = lc.altRgb[2] | 0;
+      // Apply scroll chromatic drift to ALL 8 worlds (including Matrix, Stars, Neural & Wireframe)
+      let sr = lc.strokeRgb[0] | 0;
+      let sg = lc.strokeRgb[1] | 0;
+      let sb = lc.strokeRgb[2] | 0;
+      let ar = lc.altRgb[0] | 0;
+      let ag = lc.altRgb[1] | 0;
+      let ab = lc.altRgb[2] | 0;
+      if (scrollHueTilt > 1) {
+        const shiftedPrimary = hslToRgb((lc.hueBase + scrollHueTilt) % 360, 78, 54);
+        const shiftedAlt = hslToRgb((lc.hueBase + scrollHueTilt + 46) % 360, 82, 58);
+        const mix = Math.min(0.75, scrollRatio * 0.85);
+        sr = Math.round(lerp(sr, shiftedPrimary[0], mix));
+        sg = Math.round(lerp(sg, shiftedPrimary[1], mix));
+        sb = Math.round(lerp(sb, shiftedPrimary[2], mix));
+        ar = Math.round(lerp(ar, shiftedAlt[0], mix));
+        ag = Math.round(lerp(ag, shiftedAlt[1], mix));
+        ab = Math.round(lerp(ab, shiftedAlt[2], mix));
+      }
+
+      // Scroll-reactive Ambient Atmospheric Horizon Band (always subtly visible, surges on scroll!)
+      const horizonY = height * (0.14 + scrollRatio * 0.72);
+      const horizonX = width * (0.5 + Math.sin(scrollRatio * Math.PI * 1.5) * 0.26);
+      const horizonRadius = Math.max(width, height) * (0.46 + scrollEnergy * 0.14);
+      const horizonAlpha = 0.08 + scrollRatio * 0.06 + scrollEnergy * 0.14;
+      const horizonGrad = ctx.createRadialGradient(
+        horizonX,
+        horizonY,
+        10,
+        horizonX,
+        horizonY,
+        horizonRadius
+      );
+      horizonGrad.addColorStop(0, `rgba(${sr},${sg},${sb},${horizonAlpha.toFixed(3)})`);
+      horizonGrad.addColorStop(0.55, `rgba(${ar},${ag},${ab},${(horizonAlpha * 0.38).toFixed(3)})`);
+      horizonGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = horizonGrad;
+      ctx.fillRect(0, 0, width, height);
 
       if (activeEffects.glow) {
-        const gr = lc.glowRgb[0] | 0;
-        const gg = lc.glowRgb[1] | 0;
-        const gb = lc.glowRgb[2] | 0;
+        const gr = sr;
+        const gg = sg;
+        const gb = sb;
         const grad = ctx.createRadialGradient(lightX, lightY, 12, lightX, lightY, 370);
         grad.addColorStop(0, `rgba(${gr},${gg},${gb},0.26)`);
         grad.addColorStop(0.5, `rgba(${gr},${gg},${gb},0.09)`);
@@ -1174,7 +1228,7 @@ export default function LowPolyCanvas({
         for (let i = 0; i < cols.length; i++) {
           const col = cols[i];
           if (!isPaused) {
-            const speedBoost = mouse.down ? 1.85 : 1;
+            const speedBoost = (mouse.down ? 1.85 : 1) + scrollEnergy * 1.4;
             col.y += col.speed * speedBoost * dt;
             if (col.y - col.length * fontSize > height + 20) {
               col.y = -Math.random() * 140;
@@ -1226,8 +1280,8 @@ export default function LowPolyCanvas({
             if (p.y > height) p.y -= height;
           }
 
-          // Subtle vertical parallax with page scroll
-          const drawY = ((p.y - scrollY * 0.08 * depth) % height + height) % height;
+          // Strong vertical parallax with page scroll (true 3D starfield depth!)
+          const drawY = ((p.y - scrollY * 0.26 * depth) % height + height) % height;
           const drawX = p.x;
           const twinkle = 0.45 + 0.55 * Math.sin(p.phase);
           const nearCursorSq = mouse.active
@@ -1500,7 +1554,7 @@ export default function LowPolyCanvas({
             }
 
             const ax = (targetX + mfx - p.x) * 8.5;
-            const ay = (targetY + mfy - p.y) * 8.5;
+            const ay = (targetY + mfy - p.y) * 8.5 - smoothScrollVel * 6.5;
             p.vx = (p.vx + ax * dt) * 0.76;
             p.vy = (p.vy + ay * dt) * 0.76;
             p.x += p.vx * dt;
@@ -1619,7 +1673,7 @@ export default function LowPolyCanvas({
       }
 
       // LAYER 2: MIXED & RARE EASTER EGG 3D FALLING POLYHEDRA
-      drawMixed3DRain(dt, lc, isPaused);
+      drawMixed3DRain(dt, lc, isPaused, smoothScrollVel);
 
       // LAYER 2.5: RARE AMBIENT SHOOTING COMET EASTER EGG
       if (!isPaused && !cometRef.current && time >= nextCometTime) {

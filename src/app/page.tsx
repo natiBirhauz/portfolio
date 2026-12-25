@@ -205,7 +205,9 @@ export default function Home() {
 
   // Restore saved preferences + detect desktop pointer
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) {
+      window.scrollTo(0, 0);
+    }
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer =
       window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768;
@@ -594,6 +596,15 @@ export default function Home() {
                 className="pointer-events-none absolute -inset-2 rounded-full avatar-conic-aura opacity-85 blur-md group-hover:opacity-100 transition duration-500"
               />
 
+              {/* #20 — Expanding Hologram Shock-Ring on Portrait Flip */}
+              {hologramKey > 0 && (
+                <div
+                  key={`ring-${hologramKey}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-1 rounded-full z-20 hologram-ring"
+                />
+              )}
+
               <motion.button
                 ref={avatarBoxRef}
                 type="button"
@@ -639,28 +650,31 @@ export default function Home() {
                   </div>
                 </motion.div>
 
-                {/* #20 — Hologram Scanline Sweep Overlay on 3D Flip */}
+                {/* #20 — Crisp Cyber Hologram Laser Beam + CRT Scanline Grid Overlay */}
                 {hologramKey > 0 && (
                   <div
-                    key={hologramKey}
+                    key={`holo-${hologramKey}`}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-20 hologram-scanline"
-                  />
+                    className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-full"
+                  >
+                    <div className="absolute inset-0 hologram-grid" />
+                    <div className="hologram-laser" />
+                  </div>
                 )}
               </motion.button>
             </div>
           </Reveal>
 
-          {/* #8 — Scramble Text Reveal Hero Title */}
-          <Reveal direction="up" delay={150}>
+          {/* #8 — Sharp Scramble Text Decode on Site Open & Language Switch */}
+          <Reveal direction="up" delay={100}>
             <h1 className="text-[clamp(2.3rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.08] text-white">
-              <ScrambleText text={t.hero.title} />
+              <ScrambleText text={t.hero.title} initialDelay={240} frames={24} />
             </h1>
           </Reveal>
 
-          <Reveal direction="up" delay={200}>
+          <Reveal direction="up" delay={150}>
             <p className="mt-3 text-base sm:text-xl font-medium accent-text tracking-tight">
-              {t.hero.subtitle}
+              <ScrambleText text={t.hero.subtitle} initialDelay={520} frames={26} />
             </p>
           </Reveal>
 
@@ -748,7 +762,7 @@ export default function Home() {
               {t.aiSection.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
-              {t.aiSection.title}
+              <ScrambleText text={t.aiSection.title} triggerOnView frames={18} />
             </h2>
             <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-lg mx-auto">
               {t.aiSection.subtitle}
@@ -775,7 +789,7 @@ export default function Home() {
                 {t.projects.eyebrow}
               </p>
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
-                {t.projects.heading}
+                <ScrambleText text={t.projects.heading} triggerOnView frames={18} />
               </h2>
             </div>
 
@@ -970,7 +984,7 @@ export default function Home() {
               {t.contact.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
-              {t.contact.heading}
+              <ScrambleText text={t.contact.heading} triggerOnView frames={20} />
             </h2>
           </Reveal>
 

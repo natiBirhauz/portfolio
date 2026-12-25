@@ -272,6 +272,7 @@ export default function ChatAgent() {
     actions.forEach((act, idx) => {
       setTimeout(() => dispatchBotAction(act), idx * 140);
     });
+    requestAnimationFrame(scrollToBottom);
   };
 
   const send = async (overrideInput?: string) => {

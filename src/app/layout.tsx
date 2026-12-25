@@ -24,6 +24,13 @@ export const metadata: Metadata = {
   title: "נתנאל (נתי) בירהאוז | מהנדס AI ומפתח Full-Stack",
   description:
     "הפורטפוליו האינטראקטיבי של נתנאל בירהאוז — סוכני AI אוטונומיים, מערכות RAG, פיתוח Full-Stack, ו-NATI-BOT.",
+  openGraph: {
+    title: "נתנאל (נתי) בירהאוז | מהנדס AI ומפתח Full-Stack",
+    description:
+      "סוכני AI אוטונומיים, מערכות RAG, פרויקטי Full-Stack אינטראקטיביים ו-NATI-BOT.",
+    type: "website",
+    locale: "he_IL",
+  },
 };
 
 export default function RootLayout({

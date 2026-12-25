@@ -132,7 +132,7 @@ function generateLocalAnswer(
 2. לחיצה רגילה או לחיצה כפולה על אזור ריק ברקע — גל הדף ופיצוץ פוליגונים צבעוני.
 3. החזקת לחיצה ארוכה על אזור ריק ברקע — מפעילה כוח משיכה ששואב אליך את הפוליגונים והצורות 3D.
 4. תפוס ולחץ ישירות על היהלום הצבעוני הנדיר שנופל ברקע לפיצוץ קשת!
-5. תקליד nati (או נתי) במקלדת מחוץ לשדות טקסט — הפתעת NATI OVERDRIVE!
+5. תקליד boom (או נםםצ במקלדת עברית) מחוץ לשדות טקסט — פיצוץ זיקוקים על כל המסך!
 6. שים לב מדי פעם לשביט זוהר שחוצה את המסך ברקע.`
       : `You caught me! Here are all the hidden Easter eggs on this site:
 
@@ -140,7 +140,7 @@ function generateLocalAnswer(
 2. Single-click or double-click any empty spot on the background for shockwaves and rainbow bursts.
 3. Press & hold on an empty background area for a magnetic gravity pull on polygons and 3D shapes.
 4. Catch and click the rare rainbow crystal falling in the background for a prism burst!
-5. Type "nati" anywhere on your keyboard outside text inputs for NATI OVERDRIVE!
+5. Type "boom" anywhere on your keyboard outside text inputs for a full-screen BOOM fireworks burst!
 6. Watch for the occasional glowing shooting comet streaking across the background.`;
   }
 

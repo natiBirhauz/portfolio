@@ -1464,6 +1464,7 @@ export default function LowPolyCanvas({
           ctx.moveTo(c.x, c.y);
           ctx.lineTo(tailX, tailY);
           ctx.stroke();
+          ctx.lineCap = "butt";
 
           ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
           ctx.beginPath();

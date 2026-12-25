@@ -94,7 +94,8 @@ const DEFAULT_EFFECTS: CanvasEffects = {
 };
 
 export default function Home() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const isHe = lang === "he";
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>("all");
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
   const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
@@ -110,6 +111,7 @@ export default function Home() {
   const [altAvatar, setAltAvatar] = useState(false);
   const [avatarQuip, setAvatarQuip] = useState<string | null>(null);
   const [avatarAnimKey, setAvatarAnimKey] = useState(0);
+  const [hasFinePointer, setHasFinePointer] = useState(true);
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
@@ -118,10 +120,13 @@ export default function Home() {
   const [secretToast, setSecretToast] = useState<string | null>(null);
   const secretTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Restore saved preferences
+  // Restore saved preferences + detect desktop pointer (so keyboard hint never shows on phones)
   useEffect(() => {
     window.scrollTo(0, 0);
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finePointer =
+      window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768;
+    setHasFinePointer(finePointer);
 
     try {
       const raw = window.localStorage.getItem(CANVAS_STORAGE_KEY);
@@ -176,7 +181,7 @@ export default function Home() {
     };
   }, []);
 
-  // Secret keyboard Easter Egg: typing "nati" or "נתי" outside inputs triggers rainbow firework overdrive!
+  // Secret keyboard Easter Egg: typing "boom" (or "נםםצ" on Hebrew keyboard / "בום") triggers BOOM fireworks!
   useEffect(() => {
     let buffer = "";
     const onKeyDown = (e: KeyboardEvent) => {
@@ -192,18 +197,21 @@ export default function Home() {
       if (e.key.length !== 1) return;
       buffer = (buffer + e.key.toLowerCase()).slice(-8);
 
-      if (buffer.endsWith("nati") || buffer.endsWith("נתי")) {
+      if (buffer.endsWith("boom") || buffer.endsWith("נםםצ") || buffer.endsWith("בום")) {
         buffer = "";
-        setAltAvatar(true);
+        setCanvasPaused(false);
+        setAltAvatar((v) => !v);
         setDynamicColors(true);
         setCanvasEffects((prev) => ({ ...prev, glow: true }));
 
         const w = window.innerWidth;
         const h = window.innerHeight;
         [
-          { x: w * 0.25, y: h * 0.32, delay: 0 },
-          { x: w * 0.75, y: h * 0.35, delay: 180 },
-          { x: w * 0.5, y: h * 0.28, delay: 360 },
+          { x: w * 0.22, y: h * 0.3, delay: 0 },
+          { x: w * 0.78, y: h * 0.34, delay: 140 },
+          { x: w * 0.5, y: h * 0.24, delay: 280 },
+          { x: w * 0.35, y: h * 0.55, delay: 420 },
+          { x: w * 0.65, y: h * 0.52, delay: 560 },
         ].forEach(({ x, y, delay }) => {
           setTimeout(() => {
             window.dispatchEvent(
@@ -214,19 +222,15 @@ export default function Home() {
           }, delay);
         });
 
-        setSecretToast(
-          t.nav.about === "אודות"
-            ? "⚡ מצב NATI OVERDRIVE הופעל!"
-            : "⚡ NATI OVERDRIVE ACTIVATED!"
-        );
+        setSecretToast(isHe ? "💥 BOOM! מצאת את קוד המקלדת!" : "💥 BOOM! Secret code unlocked!");
         if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
-        secretTimerRef.current = setTimeout(() => setSecretToast(null), 3000);
+        secretTimerRef.current = setTimeout(() => setSecretToast(null), 3500);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [t.nav.about]);
+  }, [isHe]);
 
   const handlePaletteSelect = useCallback((p: CanvasPalette) => {
     setDynamicColors(false);
@@ -238,12 +242,13 @@ export default function Home() {
     setAvatarClicks(nextClicks);
     setAvatarAnimKey((k) => k + 1);
 
-    const quips = t.hero.avatarQuips;
-    const step = (nextClicks - 1) % quips.length; // 0, 1, 2, 3, 4
+    // On mobile/touch devices, omit the 5th keyboard "boom" tip
+    const quips = hasFinePointer ? t.hero.avatarQuips : t.hero.avatarQuips.slice(0, 4);
+    const step = (nextClicks - 1) % quips.length;
     setAvatarQuip(quips[step]);
 
     if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
-    avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 3000);
+    avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 4400);
 
     // Emit glowing low-poly prism burst right behind the avatar
     if (avatarBoxRef.current) {
@@ -253,18 +258,12 @@ export default function Home() {
           detail: {
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
-            celebratory: step === 4,
+            celebratory: step === quips.length - 1,
           },
         })
       );
     }
 
-    // Playful surprises on every click:
-    // Step 0 -> 3D flip to Neon Cyber-AI portrait
-    // Step 1 -> morph background to next geometry world
-    // Step 2 -> 3D flip portrait + switch to next color palette
-    // Step 3 -> morph background geometry again
-    // Step 4 -> flip portrait + activate live Dynamic Color Flow + celebratory burst!
     if (step === 0) {
       setAltAvatar(true);
     } else if (step === 1) {
@@ -411,7 +410,15 @@ export default function Home() {
                 )}
               </AnimatePresence>
 
-              <div className="absolute -inset-1.5 rounded-full accent-halo opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-subtle" />
+              {/* Stronger Dual-Layer Rotating Neon Aura */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-5 rounded-full accent-halo opacity-50 blur-2xl group-hover:opacity-80 transition duration-500 animate-pulse-subtle"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-2 rounded-full avatar-conic-aura opacity-85 blur-md group-hover:opacity-100 transition duration-500"
+              />
               <motion.button
                 ref={avatarBoxRef}
                 type="button"
@@ -421,7 +428,7 @@ export default function Home() {
                 whileTap={{ scale: 0.94 }}
                 transition={{ type: "spring", stiffness: 360, damping: 18 }}
                 style={{ perspective: 900 }}
-                className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden cursor-pointer focus:outline-none"
+                className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full ring-2 ring-white/25 bg-zinc-950/85 shadow-2xl overflow-hidden cursor-pointer focus:outline-none"
               >
                 <motion.div
                   animate={{ rotateY: altAvatar ? 180 : 0 }}

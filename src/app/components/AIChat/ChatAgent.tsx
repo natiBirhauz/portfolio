@@ -145,6 +145,13 @@ export default function ChatAgent() {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setLoading(false);
+    // Clean up empty assistant bubble if stopped before first token arrived
+    setMessages((prev) => {
+      if (prev.length > 0 && prev[prev.length - 1].role === "assistant" && !prev[prev.length - 1].content.trim()) {
+        return prev.slice(0, -1);
+      }
+      return prev;
+    });
   };
 
   const clearChat = () => {

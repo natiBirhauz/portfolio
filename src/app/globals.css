@@ -64,6 +64,28 @@ body {
   transition: background 400ms ease;
 }
 
+.avatar-conic-aura {
+  background: conic-gradient(
+    from 0deg,
+    var(--accent),
+    var(--accent-2),
+    var(--accent-light),
+    var(--accent),
+    var(--accent-2),
+    var(--accent)
+  );
+  animation: aura-spin 8s linear infinite;
+}
+
+@keyframes aura-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .accent-divider {
   background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.45), transparent);
 }
@@ -191,7 +213,8 @@ body {
   }
   .animate-pulse-subtle,
   .animate-ping,
-  .animate-bounce {
+  .animate-bounce,
+  .avatar-conic-aura {
     animation: none !important;
   }
 }

@@ -19,12 +19,17 @@ const he = {
   hero: {
     title: "נתנאל בירהאוז",
     subtitle: "מהנדס AI ומפתח Full-Stack",
+    roles: [
+      "מהנדס AI ומפתח Full-Stack",
+      "ארכיטקט סוכני LLM ו-RAG",
+      "מפקד תשתיות תקשורת ואבטחה",
+    ],
     avatarQuips: [
       "היי! נעים להכיר 👋",
-      "לחיצה ארוכה על הרקע — כוח משיכה! 🧲",
+      "לחיצה ארוכה על הרקע — חור שחור! 🌌",
       "החלפנו רקע! נסה לחיצה כפולה 💥",
       "תפוס את היהלום הצבעוני! 💎",
-      "נסה להקליד boom במקלדת 💣",
+      "נסה להקליד boom או לחץ על 🎮",
     ],
   },
   bio: {
@@ -175,12 +180,17 @@ const en: Translations = {
   hero: {
     title: "Netanel Birhauz",
     subtitle: "AI Software Engineer & Full-Stack Builder",
+    roles: [
+      "AI Software Engineer & Full-Stack Builder",
+      "Autonomous LLM & RAG Architect",
+      "Encrypted Network & Telecom Leader",
+    ],
     avatarQuips: [
       "Hey! Nice to meet you 👋",
-      "Hold the background — gravity pull! 🧲",
+      "Hold the background — Black Hole! 🌌",
       "New background! Try double-click 💥",
       "Catch the rainbow crystal! 💎",
-      "Try typing 'boom' on your keyboard 💣",
+      "Try typing 'boom' or tap 🎮 Arcade!",
     ],
   },
   bio: {

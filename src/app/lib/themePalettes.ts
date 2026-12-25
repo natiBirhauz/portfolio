@@ -2,6 +2,7 @@ export type CanvasPalette =
   | "emerald"
   | "cyan"
   | "violet"
+  | "red"
   | "amber"
   | "aurora"
   | "mono";
@@ -76,6 +77,23 @@ export const PALETTE_THEMES: Record<CanvasPalette, PaletteThemeSpec> = {
     swatchClass: "from-violet-400 to-fuchsia-500",
     ringClass: "ring-violet-400/60",
   },
+  red: {
+    id: "red",
+    labelEn: "Red",
+    labelHe: "אדום",
+    hueBase: 354,
+    hueSpread: 22,
+    satBase: 38,
+    satLightBoost: 50,
+    strokeRgb: [239, 68, 68],
+    altRgb: [244, 63, 94],
+    glowRgb: [248, 113, 113],
+    accentHex: "#ef4444",
+    accent2Hex: "#f43f5e",
+    accentLightHex: "#fca5a5",
+    swatchClass: "from-red-500 to-rose-500",
+    ringClass: "ring-red-400/60",
+  },
   amber: {
     id: "amber",
     labelEn: "Gold",
@@ -133,6 +151,7 @@ export const PALETTE_LIST: PaletteThemeSpec[] = [
   PALETTE_THEMES.emerald,
   PALETTE_THEMES.cyan,
   PALETTE_THEMES.violet,
+  PALETTE_THEMES.red,
   PALETTE_THEMES.amber,
   PALETTE_THEMES.aurora,
   PALETTE_THEMES.mono,

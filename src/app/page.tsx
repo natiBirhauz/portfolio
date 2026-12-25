@@ -7,7 +7,10 @@ import Reveal from "./components/Reveal";
 import SkillSpotlight from "./components/SkillSpotlight";
 import ScrambleText from "./components/ScrambleText";
 import ProjectModal, { ProjectModalData } from "./components/ProjectModal";
+import CyberSplash from "./components/CyberSplash";
+import ArcadeHub from "./components/ArcadeHub";
 import LowPolyCanvas, {
+  ActiveArcadeGame,
   CanvasAIMode,
   CanvasEffects,
   CanvasPalette,
@@ -18,7 +21,7 @@ import { BotAction } from "./lib/botActions";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
-const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v4";
+const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v5";
 
 type ProjectCategory = "all" | "ai" | "web" | "games";
 
@@ -27,7 +30,7 @@ const PROJECTS = [
     key: 0,
     index: "01",
     category: "ai" as const,
-    image: "/datamap.png",
+    images: ["/datamap.png", "/previews/datamap-live-1.jpg", "/previews/datamap-3.jpg"],
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
     tags: ["Python", "FastAPI", "Next.js", "TensorFlow", "LangGraph", "RAG"],
@@ -38,7 +41,12 @@ const PROJECTS = [
     key: 1,
     index: "02",
     category: "ai" as const,
-    image: "/emotionflow.png",
+    images: [
+      "/emotionflow.png",
+      "/previews/emotionflow-live-1.jpg",
+      "/previews/emotionflow-live-2.jpg",
+      "/previews/emotionflow-3.jpg",
+    ],
     link: "https://emotion-flow-llm-six.vercel.app/",
     git: "https://github.com/natiBirhauz/EmotionFlow-LLM",
     tags: ["Python", "LangGraph", "LLMs", "JavaScript", "Vercel"],
@@ -49,7 +57,7 @@ const PROJECTS = [
     key: 2,
     index: "03",
     category: "ai" as const,
-    image: "/tmtza.png",
+    images: ["/tmtza.png", "/previews/tmtza-live-1.jpg", "/previews/tmtza-2.jpg"],
     link: "https://isr-aeli.vercel.app/",
     git: null,
     tags: ["Python", "PyTorch", "LangGraph", "AI Search", "Vercel"],
@@ -60,7 +68,7 @@ const PROJECTS = [
     key: 3,
     index: "04",
     category: "games" as const,
-    image: "/ballstrike.png",
+    images: ["/ballstrike.png", "/previews/ballstrike-2.png", "/previews/ballstrike-3.png"],
     link: "https://natibirhauz.itch.io/ball-strike",
     git: "https://github.com/natiBirhauz/BallStrike",
     tags: ["C#", "Unity 3D", "Physics Engine", "M.Sc. Project"],
@@ -71,7 +79,7 @@ const PROJECTS = [
     key: 4,
     index: "05",
     category: "web" as const,
-    image: "/openbars.png",
+    images: ["/openbars.png", "/previews/openbars-2.png", "/previews/openbars-3.png"],
     link: "https://open-tawny-mu.vercel.app",
     git: "https://github.com/natiBirhauz/Open",
     tags: ["React 19", "Leaflet", "Vite", "JavaScript", "Vercel"],
@@ -142,6 +150,84 @@ function MagneticLink({
   );
 }
 
+// Multi-screenshot live hover showcase for each project card
+function ProjectHoverPreview({
+  images,
+  title,
+  caseStudyLabel,
+  onClick,
+}: {
+  images: readonly string[];
+  title: string;
+  caseStudyLabel: string;
+  onClick: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    if (!hovered || images.length <= 1) {
+      setIdx(0);
+      return;
+    }
+    const first = setTimeout(() => setIdx(1 % images.length), 650);
+    const iv = setInterval(() => {
+      setIdx((prev) => (prev + 1) % images.length);
+    }, 1550);
+    return () => {
+      clearTimeout(first);
+      clearInterval(iv);
+    };
+  }, [hovered, images.length]);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="relative block w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/60 cursor-pointer text-start focus:outline-none"
+    >
+      <div className="relative aspect-[16/9] w-full overflow-hidden">
+        {images.map((src, i) => (
+          <Image
+            key={src}
+            src={src}
+            alt={`${title} ${i + 1}`}
+            fill
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className={`object-cover transition-opacity duration-500 project-hover-motion ${
+              i === idx ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-55 group-hover:opacity-30 transition-opacity" />
+
+        {/* Live gallery dots */}
+        {images.length > 1 && (
+          <div
+            dir="ltr"
+            className="pointer-events-none absolute bottom-2.5 start-2.5 flex items-center gap-1 rounded-full border border-white/12 bg-black/55 px-2 py-1 backdrop-blur-md"
+          >
+            {images.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  i === idx ? "w-4 accent-dot" : "w-1.5 bg-white/40"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute bottom-2.5 end-2.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] text-zinc-200 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
+          {caseStudyLabel} ↗
+        </div>
+      </div>
+    </button>
+  );
+}
+
 export default function Home() {
   const { t, lang, setLanguage } = useLang();
   const isHe = lang === "he";
@@ -167,9 +253,15 @@ export default function Home() {
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
-  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3 Mini-Game)
+  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3 / Supernova) + Mini-Arcade + Glitch + Idle Wink
   const [emailCopied, setEmailCopied] = useState(false);
   const [bannerToast, setBannerToast] = useState<string | null>(null);
+  const [crystalCount, setCrystalCount] = useState(0);
+  const [activeGame, setActiveGame] = useState<ActiveArcadeGame>("none");
+  const [gameRestartSignal, setGameRestartSignal] = useState(0);
+  const [glitchKey, setGlitchKey] = useState(0);
+  const [roleIdx, setRoleIdx] = useState(0);
+  const [idleWink, setIdleWink] = useState(false);
   const rareCatchRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -178,6 +270,65 @@ export default function Home() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setBannerToast(null), durationMs);
   }, []);
+
+  // #8 — Crisp 200ms Glitch flash on background world changes
+  const handleModeChange = useCallback((nextMode: CanvasAIMode) => {
+    setCanvasMode((prev) => {
+      if (prev !== nextMode) setGlitchKey((k) => k + 1);
+      return nextMode;
+    });
+  }, []);
+
+  // #10 — Kinetic Scramble Role Switcher in Hero every 4.2s
+  useEffect(() => {
+    const iv = setInterval(() => {
+      setRoleIdx((i) => (i + 1) % 3);
+    }, 4200);
+    return () => clearInterval(iv);
+  }, []);
+
+  // #1 + #15 + #19 — Seamless Mini-Arcade Switcher
+  const handleSelectGame = useCallback(
+    (game: ActiveArcadeGame) => {
+      setActiveGame(game);
+      setIdleWink(false);
+      if (game !== "none") {
+        setCanvasPaused(false);
+      }
+      if (game === "stars") {
+        handleModeChange("stars");
+      }
+    },
+    [handleModeChange]
+  );
+
+  // #11 — Surprise Me! Randomizes world + color + subtle FX + glitch + mini burst
+  const handleSurprise = useCallback(() => {
+    const otherModes = MODE_CYCLE.filter((m) => m !== canvasMode);
+    const nextMode = otherModes[Math.floor(Math.random() * otherModes.length)] ?? "matrix";
+    const otherPalettes = PALETTE_LIST.filter((p) => p.id !== canvasPalette);
+    const nextPalette =
+      otherPalettes[Math.floor(Math.random() * otherPalettes.length)]?.id ?? "red";
+
+    setCanvasPaused(false);
+    setDynamicColors(Math.random() < 0.2);
+    setCanvasPalette(nextPalette);
+    handleModeChange(nextMode);
+    setCanvasEffects((prev) => ({
+      ...prev,
+      glow: Math.random() < 0.6,
+      pulse: Math.random() < 0.35,
+    }));
+    window.dispatchEvent(
+      new CustomEvent("canvas-avatar-burst", {
+        detail: {
+          x: window.innerWidth * 0.5,
+          y: window.innerHeight * 0.45,
+          celebratory: true,
+        },
+      })
+    );
+  }, [canvasMode, canvasPalette, handleModeChange]);
 
   const triggerFireworksShow = useCallback((waves = 5) => {
     setCanvasPaused(false);
@@ -264,12 +415,13 @@ export default function Home() {
     };
   }, []);
 
-  // #19 — Rare Rainbow Crystal Mini-Game (catch 3/3 for Jackpot!)
+  // #19 — Rare Rainbow Crystal Mini-Game (catch 3/3 for Jackpot!) + #6 Supernova + #20 Idle Wink
   useEffect(() => {
     const onRareCatch = () => {
       rareCatchRef.current += 1;
       const count = rareCatchRef.current;
       if (count < 3) {
+        setCrystalCount(count);
         showTopToast(
           isHe
             ? `💎 תפסת יהלום נדיר! (${count}/3)`
@@ -278,6 +430,8 @@ export default function Home() {
         );
       } else {
         rareCatchRef.current = 0;
+        setCrystalCount(3);
+        setTimeout(() => setCrystalCount(0), 3200);
         setDynamicColors(true);
         setCanvasEffects((prev) => ({ ...prev, glow: true }));
         triggerFireworksShow(6);
@@ -289,8 +443,27 @@ export default function Home() {
         );
       }
     };
+
+    const onSupernova = () => {
+      showTopToast(
+        isHe ? "🌌 סופר-נובה! פיצוץ חור שחור!" : "🌌 Supernova! Black hole released!",
+        2800
+      );
+    };
+
+    const onIdleChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ idle: boolean }>).detail;
+      setIdleWink(Boolean(detail?.idle));
+    };
+
     window.addEventListener("canvas-rare-catch", onRareCatch);
-    return () => window.removeEventListener("canvas-rare-catch", onRareCatch);
+    window.addEventListener("canvas-supernova", onSupernova);
+    window.addEventListener("canvas-idle-change", onIdleChange);
+    return () => {
+      window.removeEventListener("canvas-rare-catch", onRareCatch);
+      window.removeEventListener("canvas-supernova", onSupernova);
+      window.removeEventListener("canvas-idle-change", onIdleChange);
+    };
   }, [isHe, showTopToast, triggerFireworksShow]);
 
   // Secret keyboard Easter Egg: "boom" / "נםםצ" / "בום"
@@ -343,7 +516,7 @@ export default function Home() {
         case "mode":
           if (validModes.has(action.value)) {
             setCanvasPaused(false);
-            setCanvasMode(action.value as CanvasAIMode);
+            handleModeChange(action.value as CanvasAIMode);
           }
           break;
         case "dynamic":
@@ -351,6 +524,16 @@ export default function Home() {
           break;
         case "burst":
           triggerFireworksShow(5);
+          break;
+        case "surprise":
+          handleSurprise();
+          break;
+        case "game":
+          if (action.value === "stars" || action.value === "defender" || action.value === "crystals") {
+            handleSelectGame(action.value);
+          } else {
+            handleSelectGame("defender");
+          }
           break;
         case "lang":
           if (action.value === "he" || action.value === "en") {
@@ -372,7 +555,7 @@ export default function Home() {
 
     window.addEventListener("nati-bot-action", onBotAction);
     return () => window.removeEventListener("nati-bot-action", onBotAction);
-  }, [setLanguage, triggerFireworksShow]);
+  }, [setLanguage, triggerFireworksShow, handleModeChange, handleSurprise, handleSelectGame]);
 
   const handlePaletteSelect = useCallback((p: CanvasPalette) => {
     setDynamicColors(false);
@@ -408,7 +591,7 @@ export default function Home() {
       setAltAvatar(true);
       setHologramKey((k) => k + 1);
     } else if (step === 1) {
-      setCanvasMode((prev) => MODE_CYCLE[(MODE_CYCLE.indexOf(prev) + 1) % MODE_CYCLE.length]);
+      handleModeChange(MODE_CYCLE[(MODE_CYCLE.indexOf(canvasMode) + 1) % MODE_CYCLE.length]);
     } else if (step === 2) {
       setAltAvatar((v) => !v);
       setHologramKey((k) => k + 1);
@@ -418,7 +601,7 @@ export default function Home() {
         return PALETTE_LIST[(idx + 1) % PALETTE_LIST.length].id;
       });
     } else if (step === 3) {
-      setCanvasMode((prev) => MODE_CYCLE[(MODE_CYCLE.indexOf(prev) + 1) % MODE_CYCLE.length]);
+      handleModeChange(MODE_CYCLE[(MODE_CYCLE.indexOf(canvasMode) + 1) % MODE_CYCLE.length]);
     } else if (step === 4) {
       setAltAvatar((v) => !v);
       setHologramKey((k) => k + 1);
@@ -487,7 +670,7 @@ export default function Home() {
     selectedProjectIdx !== null
       ? {
           index: PROJECTS[selectedProjectIdx].index,
-          image: PROJECTS[selectedProjectIdx].image,
+          images: PROJECTS[selectedProjectIdx].images,
           link: PROJECTS[selectedProjectIdx].link,
           git: PROJECTS[selectedProjectIdx].git,
           download: PROJECTS[selectedProjectIdx].download,
@@ -510,7 +693,19 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* Unified 8-World Auto-Scaling Canvas + Mixed/Rare 3D Shapes + Click FX + Cursor Sparks */}
+      {/* #2 — Crisp 0.8s Cyber Boot Splash (once per session) */}
+      <CyberSplash />
+
+      {/* #8 — Sharp 200ms RGB Glitch Flash on Background World Transitions */}
+      {glitchKey > 0 && (
+        <div
+          key={`glitch-${glitchKey}`}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[55] world-glitch-flash"
+        />
+      )}
+
+      {/* Unified 8-World Auto-Scaling Canvas + Mirror-River Scroll + Black Hole + Mini-Arcade */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
@@ -519,12 +714,22 @@ export default function Home() {
         wireframeOnly={wireframeMode}
         paused={canvasPaused}
         resetSignal={resetSignal}
+        activeGame={activeGame}
+        gameRestartSignal={gameRestartSignal}
       />
 
-      {/* Single Clean Background Customization Panel */}
+      {/* #1 + #15 + #19 — Zero-Typing Mini-Arcade Launcher & Live Game Juggler */}
+      <ArcadeHub
+        activeGame={activeGame}
+        onSelectGame={handleSelectGame}
+        onRestart={() => setGameRestartSignal((s) => s + 1)}
+        crystalCount={crystalCount}
+      />
+
+      {/* Single Clean Background Customization Panel (+ #11 Surprise Me!) */}
       <CanvasAIDock
         activeMode={canvasMode}
-        onModeChange={setCanvasMode}
+        onModeChange={handleModeChange}
         palette={canvasPalette}
         onPaletteChange={handlePaletteSelect}
         dynamicColors={dynamicColors}
@@ -536,13 +741,35 @@ export default function Home() {
         paused={canvasPaused}
         onTogglePaused={() => setCanvasPaused((prev) => !prev)}
         onReset={handleCanvasReset}
+        onSurprise={handleSurprise}
       />
 
-      {/* #10 — Technical Case Study Modal */}
+      {/* #10 — Technical Case Study Modal with Multi-Screenshot Gallery */}
       <ProjectModal
         project={selectedProjectData}
         onClose={() => setSelectedProjectIdx(null)}
       />
+
+      {/* #20 — Idle Meteor Shower NATI-BOT Wink */}
+      <AnimatePresence>
+        {idleWink && activeGame === "none" && (
+          <motion.button
+            type="button"
+            onClick={() => {
+              setIdleWink(false);
+              document.getElementById("ai-agent")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            initial={{ opacity: 0, y: 14, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.94 }}
+            className="fixed bottom-16 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border accent-surface bg-zinc-950/94 px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-md cursor-pointer"
+          >
+            {isHe
+              ? "🌠 נהנה ממטר המטאורים? לחץ על 🎮 למשחק או דבר איתי 😉"
+              : "🌠 Enjoying the meteor shower? Try 🎮 Arcade or ask me anything 😉"}
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Floating Celebration / Rare Crystal Catch Toast */}
       <AnimatePresence>
@@ -673,8 +900,12 @@ export default function Home() {
           </Reveal>
 
           <Reveal direction="up" delay={150}>
-            <p className="mt-3 text-base sm:text-xl font-medium accent-text tracking-tight">
-              <ScrambleText text={t.hero.subtitle} initialDelay={520} frames={26} />
+            <p className="mt-3 min-h-[1.75rem] text-base sm:text-xl font-medium accent-text tracking-tight">
+              <ScrambleText
+                text={t.hero.roles[roleIdx % t.hero.roles.length]}
+                initialDelay={520}
+                frames={22}
+              />
             </p>
           </Reveal>
 
@@ -823,7 +1054,7 @@ export default function Home() {
                   <div
                     onMouseMove={handleCardMouseMove}
                     onMouseLeave={handleCardMouseLeave}
-                    className="card-spotlight group relative flex flex-col justify-between rounded-2xl border border-white/14 bg-zinc-950/86 p-5 sm:p-6 backdrop-blur-md transition-[transform,border-color,background-color] duration-200 ease-out h-full accent-hover-border hover:bg-zinc-950/94"
+                    className="card-spotlight conic-border-beam conic-border-beam-hover group relative flex flex-col justify-between rounded-2xl border border-white/14 bg-zinc-950/86 p-5 sm:p-6 backdrop-blur-md transition-[transform,border-color,background-color] duration-200 ease-out h-full accent-hover-border hover:bg-zinc-950/94"
                     style={{
                       boxShadow:
                         "0 20px 45px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08)",
@@ -846,26 +1077,13 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* #14 — Live Motion Ken-Burns Hover Preview + Click to Open Case Study */}
-                      <button
-                        type="button"
+                      {/* Multi-Screenshot Live Hover Carousel + Click to Open Case Study */}
+                      <ProjectHoverPreview
+                        images={project.images}
+                        title={t.projectList[project.key].title}
+                        caseStudyLabel={t.projects.caseStudy}
                         onClick={() => setSelectedProjectIdx(project.key)}
-                        className="relative block w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/60 cursor-pointer text-start focus:outline-none"
-                      >
-                        <div className="relative aspect-[16/9] w-full overflow-hidden">
-                          <Image
-                            src={project.image}
-                            alt={t.projectList[project.key].title}
-                            fill
-                            sizes="(max-width: 768px) 100vw, 50vw"
-                            className="object-cover transition-transform duration-500 project-hover-motion"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-55 group-hover:opacity-30 transition-opacity" />
-                          <div className="pointer-events-none absolute bottom-2.5 end-2.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] text-zinc-200 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
-                            {t.projects.caseStudy} ↗
-                          </div>
-                        </div>
-                      </button>
+                      />
 
                       <div className="mt-4">
                         <h3 className="text-xl font-bold tracking-tight text-white">

@@ -29,6 +29,73 @@ export interface CanvasEffects {
   cursorTrail: boolean;
 }
 
+export type ActiveArcadeGame = "none" | "defender" | "stars" | "crystals";
+
+export interface ArcadeUpdateDetail {
+  game: ActiveArcadeGame;
+  score: number;
+  best: number;
+  timeLeft: number;
+  combo: number;
+  progress: number;
+  total: number;
+  finished: boolean;
+}
+
+interface DefenderTarget {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  rot: number;
+  vrot: number;
+  sides: number;
+  gold: boolean;
+}
+
+interface LaserBeam {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+  maxLife: number;
+  hit: boolean;
+}
+
+interface FloatScore {
+  x: number;
+  y: number;
+  text: string;
+  life: number;
+  maxLife: number;
+  gold: boolean;
+}
+
+interface StarNode {
+  nx: number; // normalized 0..1 inside letter box
+  ny: number;
+  letter: "N" | "B";
+}
+
+// 11 crisp anchor stars forming giant "N" (4 stars) and "B" (7 stars)
+const NB_STAR_NODES: StarNode[] = [
+  // N: bottom-left -> top-left -> bottom-right -> top-right
+  { nx: 0.14, ny: 0.8, letter: "N" },
+  { nx: 0.14, ny: 0.2, letter: "N" },
+  { nx: 0.42, ny: 0.8, letter: "N" },
+  { nx: 0.42, ny: 0.2, letter: "N" },
+  // B: top-left -> bottom-left -> bottom-mid -> mid-right-low -> center -> top-right -> top-left
+  { nx: 0.58, ny: 0.2, letter: "B" },
+  { nx: 0.58, ny: 0.8, letter: "B" },
+  { nx: 0.82, ny: 0.78, letter: "B" },
+  { nx: 0.86, ny: 0.62, letter: "B" },
+  { nx: 0.68, ny: 0.5, letter: "B" },
+  { nx: 0.84, ny: 0.35, letter: "B" },
+  { nx: 0.76, ny: 0.2, letter: "B" },
+];
+
 type InternalTier = "eco" | "standard";
 type PolyKind = 0 | 1 | 2 | 3; // 0: tetra, 1: octa, 2: cube, 3: hex-crystal
 type RainVisualPattern = "wireframe" | "filled" | "dashed" | "nested" | "rare";
@@ -252,6 +319,8 @@ interface Props {
   paused?: boolean;
   resetSignal?: number;
   interactive?: boolean;
+  activeGame?: ActiveArcadeGame;
+  gameRestartSignal?: number;
 }
 
 export default function LowPolyCanvas({
@@ -269,6 +338,8 @@ export default function LowPolyCanvas({
   paused = false,
   resetSignal = 0,
   interactive = true,
+  activeGame = "none",
+  gameRestartSignal = 0,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<CanvasAIMode>(mode);
@@ -277,6 +348,7 @@ export default function LowPolyCanvas({
   const effectsRef = useRef<CanvasEffects>(effects);
   const wireframeRef = useRef<boolean>(wireframeOnly);
   const pausedRef = useRef<boolean>(paused);
+  const activeGameRef = useRef<ActiveArcadeGame>(activeGame);
   const tierRef = useRef<InternalTier>("standard");
 
   const initSpec = PALETTE_THEMES[palette] ?? PALETTE_THEMES.emerald;
@@ -309,9 +381,21 @@ export default function LowPolyCanvas({
   const pulsesRef = useRef<SignalPulse[]>([]);
   const burstsRef = useRef<BurstParticle[]>([]);
   const ringsRef = useRef<ShockRing[]>([]);
-  const cometRef = useRef<ShootingComet | null>(null);
+  const cometsRef = useRef<ShootingComet[]>([]);
   const trailRef = useRef<TrailSpark[]>([]);
   const matrixRef = useRef<MatrixColumn[]>([]);
+  const defenderTargetsRef = useRef<DefenderTarget[]>([]);
+  const lasersRef = useRef<LaserBeam[]>([]);
+  const floatScoresRef = useRef<FloatScore[]>([]);
+  const arcadeStateRef = useRef({
+    score: 0,
+    best: 0,
+    timeLeft: 30,
+    combo: 0,
+    starStep: 0,
+    finished: false,
+    spawnAccum: 0,
+  });
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => { modeRef.current = mode; }, [mode]);
@@ -320,7 +404,6 @@ export default function LowPolyCanvas({
   useEffect(() => { effectsRef.current = effects; }, [effects]);
   useEffect(() => { wireframeRef.current = wireframeOnly; }, [wireframeOnly]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
-
   const createRainShape = useCallback(
     (width: number, y: number, forceRare = false): RainShape => {
       const pattern = pickRandomPattern(forceRare);
@@ -362,6 +445,58 @@ export default function LowPolyCanvas({
     },
     []
   );
+
+  useEffect(() => {
+    activeGameRef.current = activeGame;
+    const st = arcadeStateRef.current;
+    defenderTargetsRef.current = [];
+    lasersRef.current = [];
+    floatScoresRef.current = [];
+    let best = 0;
+    try {
+      best = parseInt(window.localStorage.getItem("nati_arcade_defender_best") || "0", 10) || 0;
+    } catch {
+      best = 0;
+    }
+    st.score = 0;
+    st.best = best;
+    st.timeLeft = 30;
+    st.combo = 0;
+    st.starStep = 0;
+    st.finished = false;
+    st.spawnAccum = 0;
+
+    if (activeGame === "crystals" && canvasRef.current) {
+      // Immediately populate 3 rare rainbow crystals in the viewport for instant hunting!
+      const w = canvasRef.current.width;
+      const h = canvasRef.current.height;
+      const rain = rainRef.current;
+      let rares = rain.filter((r) => r.pattern === "rare").length;
+      for (let i = 0; i < rain.length && rares < 3; i++) {
+        if (rain[i].pattern !== "rare") {
+          rain[i] = createRainShape(w, h * (0.14 + rares * 0.24), true);
+          rares++;
+        }
+      }
+    }
+
+    if (activeGame !== "none") {
+      window.dispatchEvent(
+        new CustomEvent<ArcadeUpdateDetail>("canvas-arcade-update", {
+          detail: {
+            game: activeGame,
+            score: 0,
+            best,
+            timeLeft: 30,
+            combo: 0,
+            progress: 0,
+            total: activeGame === "stars" ? NB_STAR_NODES.length : 3,
+            finished: false,
+          },
+        })
+      );
+    }
+  }, [activeGame, gameRestartSignal, createRainShape]);
 
   const initRain = useCallback(
     (width: number, height: number, tier: InternalTier) => {
@@ -761,7 +896,129 @@ export default function LowPolyCanvas({
       }, 140);
     };
 
+    let holdStartTime = 0;
+    let blackHoleCharge = 0;
+    let lastActivityTime = performance.now();
+    let isIdleShower = false;
+
+    const markActive = () => {
+      lastActivityTime = performance.now();
+      if (isIdleShower) {
+        isIdleShower = false;
+        window.dispatchEvent(new CustomEvent("canvas-idle-change", { detail: { idle: false } }));
+      }
+    };
+
+    const getStarScreenPos = (idx: number) => {
+      const node = NB_STAR_NODES[idx];
+      const boxW = Math.min(760, width * 0.84);
+      const boxH = Math.min(390, height * 0.56);
+      const left = (width - boxW) * 0.5;
+      const top = Math.max(100, (height - boxH) * 0.46);
+      return {
+        x: left + node.nx * boxW,
+        y: top + node.ny * boxH,
+      };
+    };
+
+    const emitArcadeUpdate = () => {
+      const st = arcadeStateRef.current;
+      window.dispatchEvent(
+        new CustomEvent<ArcadeUpdateDetail>("canvas-arcade-update", {
+          detail: {
+            game: activeGameRef.current,
+            score: st.score,
+            best: st.best,
+            timeLeft: Math.max(0, Math.ceil(st.timeLeft)),
+            combo: st.combo,
+            progress: st.starStep,
+            total: activeGameRef.current === "stars" ? NB_STAR_NODES.length : 3,
+            finished: st.finished,
+          },
+        })
+      );
+    };
+
+    const handleArcadeShot = (cx: number, cy: number) => {
+      const game = activeGameRef.current;
+      const st = arcadeStateRef.current;
+      if (st.finished) return;
+
+      if (game === "defender") {
+        let hitAny = false;
+        const targets = defenderTargetsRef.current;
+        for (let i = targets.length - 1; i >= 0; i--) {
+          const t = targets[i];
+          const dx = t.x - cx;
+          const dy = t.y - cy;
+          const hitR = t.r + 22;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            hitAny = true;
+            st.combo += 1;
+            const mult = Math.min(4, 1 + Math.floor(st.combo / 4));
+            const pts = (t.gold ? 25 : 10) * mult;
+            st.score += pts;
+            if (st.score > st.best) {
+              st.best = st.score;
+              try {
+                window.localStorage.setItem("nati_arcade_defender_best", String(st.best));
+              } catch {
+                // ignore
+              }
+            }
+            floatScoresRef.current.push({
+              x: t.x,
+              y: t.y,
+              text: mult > 1 ? `+${pts} x${mult}` : `+${pts}`,
+              life: 0,
+              maxLife: 0.75,
+              gold: t.gold || mult >= 3,
+            });
+            spawnBurst(t.x, t.y, t.gold);
+            targets.splice(i, 1);
+            break;
+          }
+        }
+        if (!hitAny) st.combo = 0;
+
+        lasersRef.current.push({
+          x1: width * 0.5,
+          y1: height - 24,
+          x2: cx,
+          y2: cy,
+          life: 0,
+          maxLife: 0.16,
+          hit: hitAny,
+        });
+        emitArcadeUpdate();
+      } else if (game === "stars") {
+        if (st.starStep >= NB_STAR_NODES.length) return;
+        const target = getStarScreenPos(st.starStep);
+        const dx = target.x - cx;
+        const dy = target.y - cy;
+        if (dx * dx + dy * dy <= 52 * 52) {
+          st.starStep += 1;
+          spawnBurst(target.x, target.y, st.starStep === NB_STAR_NODES.length);
+          if (st.starStep >= NB_STAR_NODES.length) {
+            st.finished = true;
+            // Celebratory fireworks across the completed NB constellation!
+            for (let k = 0; k < 4; k++) {
+              setTimeout(() => {
+                spawnBurst(
+                  width * (0.24 + k * 0.18),
+                  height * (0.28 + (k % 2) * 0.22),
+                  true
+                );
+              }, k * 140);
+            }
+          }
+          emitArcadeUpdate();
+        }
+      }
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
+      markActive();
       mouseRef.current.x = e.clientX;
       mouseRef.current.y = e.clientY;
       mouseRef.current.active = true;
@@ -784,31 +1041,69 @@ export default function LowPolyCanvas({
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      markActive();
       if (isInteractiveControl(e.target)) return;
-      mouseRef.current.down = true;
       mouseRef.current.x = e.clientX;
       mouseRef.current.y = e.clientY;
       mouseRef.current.active = true;
+
+      if (activeGameRef.current === "defender" || activeGameRef.current === "stars") {
+        handleArcadeShot(e.clientX, e.clientY);
+        return;
+      }
+
+      mouseRef.current.down = true;
+      holdStartTime = performance.now();
+      blackHoleCharge = 0;
     };
 
     const handlePointerUp = () => {
+      if (mouseRef.current.down && blackHoleCharge >= 0.48) {
+        // #6 — SUPERNOVA RELEASE after charging the Black Hole!
+        const cx = mouseRef.current.x;
+        const cy = mouseRef.current.y;
+        for (let r = 0; r < 3; r++) {
+          ringsRef.current.push({
+            x: cx,
+            y: cy,
+            radius: 14 + r * 26,
+            maxRadius: 520 + r * 95,
+            alpha: 0.92,
+            hueShift: r * 55,
+          });
+        }
+        spawnBurst(cx, cy, true);
+        spawnBurst(cx + 12, cy - 10, true);
+        window.dispatchEvent(new Event("canvas-supernova"));
+      }
       mouseRef.current.down = false;
+      holdStartTime = 0;
+      blackHoleCharge = 0;
     };
 
     const handlePointerLeave = () => {
       mouseRef.current.active = false;
       mouseRef.current.down = false;
+      holdStartTime = 0;
+      blackHoleCharge = 0;
     };
 
     const handleClick = (e: MouseEvent) => {
+      markActive();
       if (isInteractiveControl(e.target)) return;
+      if (activeGameRef.current === "defender" || activeGameRef.current === "stars") return;
       spawnBurst(e.clientX, e.clientY, false);
     };
 
     const handleDblClick = (e: MouseEvent) => {
+      markActive();
       if (isInteractiveControl(e.target)) return;
+      if (activeGameRef.current === "defender" || activeGameRef.current === "stars") return;
       spawnBurst(e.clientX, e.clientY, true);
     };
+
+    const handleScrollActivity = () => markActive();
+    const handleKeyActivity = () => markActive();
 
     const handleAvatarBurst = (e: Event) => {
       const detail = (e as CustomEvent<{ x: number; y: number; celebratory?: boolean }>).detail;
@@ -825,6 +1120,8 @@ export default function LowPolyCanvas({
     };
 
     window.addEventListener("resize", handleResize, { passive: true });
+    window.addEventListener("scroll", handleScrollActivity, { passive: true });
+    window.addEventListener("keydown", handleKeyActivity, { passive: true });
     window.addEventListener("canvas-avatar-burst", handleAvatarBurst);
     if (interactive) {
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -843,8 +1140,8 @@ export default function LowPolyCanvas({
     let nextCometTime = lastTime + 9000 + Math.random() * 10000;
     let dynamicHue = liveColorRef.current.hueBase;
     let lowFpsStreak = 0;
-    let prevScrollY = window.scrollY || 0;
-    let smoothScrollVel = 0;
+    let smoothScrollRatio = 0;
+    let prevSmoothScrollRatio = 0;
     let hidden = document.visibilityState === "hidden";
 
     const handleVisibility = () => {
@@ -1135,40 +1432,53 @@ export default function LowPolyCanvas({
         ctx.clearRect(0, 0, width, height);
       }
 
-      // #4 — Clearly visible Scroll-Reactive Depth, Kinetic Velocity & Chromatic Drift!
+      // REVOLUTIONARY ZERO-FLICKER SCROLL: Silky Damped 3D Camera Angle + Liquid Mirror-River Horizon!
       const scrollY = window.scrollY || 0;
-      const rawScrollDelta = Math.max(-55, Math.min(55, scrollY - prevScrollY));
-      prevScrollY = scrollY;
-      smoothScrollVel = lerp(smoothScrollVel, rawScrollDelta, 0.28);
-      const scrollEnergy = Math.min(1, Math.abs(smoothScrollVel) / 22);
       const docSpan = Math.max(1, document.documentElement.scrollHeight - height);
-      const scrollRatio = Math.min(1, Math.max(0, scrollY / docSpan));
-      const scrollHueTilt = !isDynamicFlow && curPalette !== "mono" ? scrollRatio * 72 : 0;
+      const targetScrollRatio = Math.min(1, Math.max(0, scrollY / docSpan));
+      prevSmoothScrollRatio = smoothScrollRatio;
+      smoothScrollRatio += (targetScrollRatio - smoothScrollRatio) * Math.min(1, dt * 4.5);
+      const dampedParallax = Math.max(
+        -18,
+        Math.min(18, (smoothScrollRatio - prevSmoothScrollRatio) * height * 0.45)
+      );
+      const scrollHueTilt = !isDynamicFlow && curPalette !== "mono" ? smoothScrollRatio * 34 : 0;
 
+      // Update Black Hole long-press charge smoothly (#6)
+      if (mouse.down && !isPaused && activeGameRef.current === "none" && holdStartTime > 0) {
+        const heldSec = (time - holdStartTime) * 0.001;
+        blackHoleCharge = heldSec > 0.35 ? Math.min(1, (heldSec - 0.35) / 1.55) : 0;
+      } else {
+        blackHoleCharge = 0;
+      }
+
+      // Smooth light orbit gently shifting perspective angle as you descend down the page
+      const orbitAngle = timeSec * 0.26 + smoothScrollRatio * Math.PI * 1.15;
       let lightX: number;
       let lightY: number;
       if (mouse.active) {
-        lightX = mouse.x;
-        lightY = mouse.y;
+        // Blend subtle scroll perspective shift without snapping
+        lightX = lerp(mouse.x, width * (0.5 + Math.cos(orbitAngle) * 0.28), 0.08);
+        lightY = lerp(mouse.y, height * (0.22 + smoothScrollRatio * 0.44), 0.08);
       } else if (gyroRef.current.active) {
         lightX = gyroRef.current.nx * width;
         lightY = gyroRef.current.ny * height;
       } else {
-        lightX = width * (0.5 + Math.cos(timeSec * 0.28 + scrollRatio * 2.6) * 0.3);
-        lightY = height * (0.18 + scrollRatio * 0.64 + Math.sin(timeSec * 0.34) * 0.1);
+        lightX = width * (0.5 + Math.cos(orbitAngle) * 0.3);
+        lightY = height * (0.2 + smoothScrollRatio * 0.45 + Math.sin(timeSec * 0.34) * 0.1);
       }
 
-      // Apply scroll chromatic drift to ALL 8 worlds (including Matrix, Stars, Neural & Wireframe)
+      // Silky gradual chromatic temperature drift across all 8 worlds (zero sudden flashes!)
       let sr = lc.strokeRgb[0] | 0;
       let sg = lc.strokeRgb[1] | 0;
       let sb = lc.strokeRgb[2] | 0;
       let ar = lc.altRgb[0] | 0;
       let ag = lc.altRgb[1] | 0;
       let ab = lc.altRgb[2] | 0;
-      if (scrollHueTilt > 1) {
-        const shiftedPrimary = hslToRgb((lc.hueBase + scrollHueTilt) % 360, 78, 54);
-        const shiftedAlt = hslToRgb((lc.hueBase + scrollHueTilt + 46) % 360, 82, 58);
-        const mix = Math.min(0.75, scrollRatio * 0.85);
+      if (scrollHueTilt > 0.5) {
+        const shiftedPrimary = hslToRgb((lc.hueBase + scrollHueTilt) % 360, 76, 54);
+        const shiftedAlt = hslToRgb((lc.hueBase + scrollHueTilt + 42) % 360, 80, 58);
+        const mix = smoothScrollRatio * 0.45;
         sr = Math.round(lerp(sr, shiftedPrimary[0], mix));
         sg = Math.round(lerp(sg, shiftedPrimary[1], mix));
         sb = Math.round(lerp(sb, shiftedPrimary[2], mix));
@@ -1176,25 +1486,6 @@ export default function LowPolyCanvas({
         ag = Math.round(lerp(ag, shiftedAlt[1], mix));
         ab = Math.round(lerp(ab, shiftedAlt[2], mix));
       }
-
-      // Scroll-reactive Ambient Atmospheric Horizon Band (always subtly visible, surges on scroll!)
-      const horizonY = height * (0.14 + scrollRatio * 0.72);
-      const horizonX = width * (0.5 + Math.sin(scrollRatio * Math.PI * 1.5) * 0.26);
-      const horizonRadius = Math.max(width, height) * (0.46 + scrollEnergy * 0.14);
-      const horizonAlpha = 0.08 + scrollRatio * 0.06 + scrollEnergy * 0.14;
-      const horizonGrad = ctx.createRadialGradient(
-        horizonX,
-        horizonY,
-        10,
-        horizonX,
-        horizonY,
-        horizonRadius
-      );
-      horizonGrad.addColorStop(0, `rgba(${sr},${sg},${sb},${horizonAlpha.toFixed(3)})`);
-      horizonGrad.addColorStop(0.55, `rgba(${ar},${ag},${ab},${(horizonAlpha * 0.38).toFixed(3)})`);
-      horizonGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = horizonGrad;
-      ctx.fillRect(0, 0, width, height);
 
       if (activeEffects.glow) {
         const gr = sr;
@@ -1228,7 +1519,7 @@ export default function LowPolyCanvas({
         for (let i = 0; i < cols.length; i++) {
           const col = cols[i];
           if (!isPaused) {
-            const speedBoost = (mouse.down ? 1.85 : 1) + scrollEnergy * 1.4;
+            const speedBoost = mouse.down ? 1.85 : 1;
             col.y += col.speed * speedBoost * dt;
             if (col.y - col.length * fontSize > height + 20) {
               col.y = -Math.random() * 140;
@@ -1554,7 +1845,7 @@ export default function LowPolyCanvas({
             }
 
             const ax = (targetX + mfx - p.x) * 8.5;
-            const ay = (targetY + mfy - p.y) * 8.5 - smoothScrollVel * 6.5;
+            const ay = (targetY + mfy - p.y) * 8.5 - dampedParallax * 2.2;
             p.vx = (p.vx + ax * dt) * 0.76;
             p.vy = (p.vy + ay * dt) * 0.76;
             p.x += p.vx * dt;
@@ -1673,53 +1964,378 @@ export default function LowPolyCanvas({
       }
 
       // LAYER 2: MIXED & RARE EASTER EGG 3D FALLING POLYHEDRA
-      drawMixed3DRain(dt, lc, isPaused, smoothScrollVel);
+      drawMixed3DRain(dt, lc, isPaused, dampedParallax);
 
-      // LAYER 2.5: RARE AMBIENT SHOOTING COMET EASTER EGG
-      if (!isPaused && !cometRef.current && time >= nextCometTime) {
-        const fromLeft = Math.random() < 0.5;
-        cometRef.current = {
-          x: fromLeft ? -40 : width + 40,
-          y: height * (0.08 + Math.random() * 0.35),
-          vx: (fromLeft ? 1 : -1) * (540 + Math.random() * 260),
-          vy: 120 + Math.random() * 110,
-          life: 0,
-          maxLife: 1.45,
-          hue: (lc.hueBase + 40) % 360,
-        };
-        nextCometTime = time + 16000 + Math.random() * 14000;
+      // LAYER 2.2: LIQUID MIRROR-RIVER REFLECTION HORIZON ON SCROLL (Serene, Zero-Flicker!)
+      if (smoothScrollRatio > 0.035 && activeGameRef.current !== "defender") {
+        const riverReveal = Math.min(1, (smoothScrollRatio - 0.035) / 0.55);
+        const riverH = height * (0.1 + riverReveal * 0.2);
+        const horizonY = height - riverH;
+
+        // Deep liquid mirror basin
+        const basinGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        basinGrad.addColorStop(0, `rgba(6, 10, 18, ${(0.22 * riverReveal).toFixed(3)})`);
+        basinGrad.addColorStop(0.35, `rgba(4, 7, 14, ${(0.52 * riverReveal).toFixed(3)})`);
+        basinGrad.addColorStop(1, `rgba(3, 5, 11, ${(0.76 * riverReveal).toFixed(3)})`);
+        ctx.fillStyle = basinGrad;
+        ctx.fillRect(0, horizonY, width, riverH);
+
+        // Glowing horizon waterline
+        const lineGrad = ctx.createLinearGradient(0, horizonY, width, horizonY);
+        lineGrad.addColorStop(0, "rgba(0,0,0,0)");
+        lineGrad.addColorStop(0.2, `rgba(${sr},${sg},${sb},${(0.28 * riverReveal).toFixed(2)})`);
+        lineGrad.addColorStop(0.5, `rgba(${ar},${ag},${ab},${(0.58 * riverReveal).toFixed(2)})`);
+        lineGrad.addColorStop(0.8, `rgba(${sr},${sg},${sb},${(0.28 * riverReveal).toFixed(2)})`);
+        lineGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lineGrad;
+        ctx.fillRect(0, horizonY, width, 1.5);
+
+        // Mirror reflection shimmer of the light source & shapes dancing on liquid ripples
+        const rippleRows = tierRef.current === "eco" ? 10 : 16;
+        const reflectCenterX = width * 0.5 + (lightX - width * 0.5) * 0.55;
+        for (let row = 0; row < rippleRows; row++) {
+          const tRow = (row + 0.5) / rippleRows;
+          const ry = horizonY + 6 + tRow * tRow * (riverH - 10);
+          const waveShift = Math.sin(timeSec * 1.9 + row * 0.95 + smoothScrollRatio * 5) * (14 + tRow * 24);
+          const spanW = (110 + tRow * 220) * (0.75 + 0.25 * Math.cos(timeSec * 1.3 + row));
+          const alpha = (1 - tRow * 0.72) * 0.22 * riverReveal;
+          ctx.fillStyle =
+            row % 2 === 0
+              ? `rgba(${sr},${sg},${sb},${alpha.toFixed(3)})`
+              : `rgba(${ar},${ag},${ab},${(alpha * 0.85).toFixed(3)})`;
+          ctx.fillRect(reflectCenterX - spanW * 0.5 + waveShift, ry, spanW, 1.4 + tRow * 1.6);
+        }
+
+        // Mirrored vertical light reflections of nearby 3D shapes above the waterline
+        const shapes = rainRef.current;
+        for (let i = 0; i < shapes.length; i++) {
+          const s = shapes[i];
+          if (s.y < horizonY && s.y > horizonY - height * 0.42) {
+            const distAbove = (horizonY - s.y) / (height * 0.42);
+            const ry = horizonY + distAbove * riverH * 0.78;
+            const shimmerW = s.baseScale * s.z * (0.7 + distAbove * 0.8);
+            const waveX = Math.sin(timeSec * 2.3 + i * 1.7) * 8;
+            const rAlpha = (1 - distAbove) * 0.22 * riverReveal;
+            ctx.fillStyle =
+              s.pattern === "rare"
+                ? `hsla(${s.rareHue | 0}, 92%, 65%, ${(rAlpha * 1.6).toFixed(3)})`
+                : `rgba(${ar},${ag},${ab},${rAlpha.toFixed(3)})`;
+            ctx.fillRect(s.x - shimmerW * 0.5 + waveX, ry, shimmerW, 2.2);
+          }
+        }
       }
 
-      if (cometRef.current) {
-        const c = cometRef.current;
-        if (!isPaused) {
-          c.life += dt;
-          c.x += c.vx * dt;
-          c.y += c.vy * dt;
-        }
-        const progress = c.life / c.maxLife;
-        if (progress >= 1 || c.x < -160 || c.x > width + 160 || c.y > height + 100) {
-          cometRef.current = null;
-        } else {
-          const alpha = Math.sin(progress * Math.PI) * 0.85;
-          const tailX = c.x - c.vx * 0.16;
-          const tailY = c.y - c.vy * 0.16;
-          const grad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
-          grad.addColorStop(0, `hsla(${c.hue | 0}, 95%, 82%, ${alpha.toFixed(2)})`);
-          grad.addColorStop(0.4, `hsla(${c.hue | 0}, 90%, 60%, ${(alpha * 0.45).toFixed(2)})`);
-          grad.addColorStop(1, `hsla(${c.hue | 0}, 90%, 60%, 0)`);
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = 2.2;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(c.x, c.y);
-          ctx.lineTo(tailX, tailY);
-          ctx.stroke();
-          ctx.lineCap = "butt";
+      // LAYER 2.3: #6 — BLACK HOLE ACCRETION DISK ON LONG PRESS
+      if (blackHoleCharge > 0.02 && activeGameRef.current === "none") {
+        const bx = mouse.x;
+        const by = mouse.y;
+        const diskR = 24 + blackHoleCharge * 46;
 
-          ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+        // Swirl nearby shapes & points gently into the orbital vortex!
+        const shapes = rainRef.current;
+        for (let i = 0; i < shapes.length; i++) {
+          const s = shapes[i];
+          const dx = bx - s.x;
+          const dy = by - s.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < 420 * 420 && dSq > 160) {
+            const d = Math.sqrt(dSq);
+            const pull = (1 - d / 420) * (240 + blackHoleCharge * 320) * dt;
+            s.vx += ((dx / d) * pull - (dy / d) * pull * 0.7);
+            s.vy += ((dy / d) * pull + (dx / d) * pull * 0.7);
+          }
+        }
+
+        const halo = ctx.createRadialGradient(bx, by, diskR * 0.35, bx, by, diskR * 2.6);
+        halo.addColorStop(0, `rgba(${ar},${ag},${ab},${(0.55 * blackHoleCharge).toFixed(2)})`);
+        halo.addColorStop(0.5, `rgba(${sr},${sg},${sb},${(0.24 * blackHoleCharge).toFixed(2)})`);
+        halo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(bx, by, diskR * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling accretion rings
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(timeSec * (3.5 + blackHoleCharge * 5));
+        ctx.setLineDash([12, 8]);
+        ctx.strokeStyle = `rgba(${ar},${ag},${ab},${(0.45 + blackHoleCharge * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.rotate(-timeSec * 6.5);
+        ctx.strokeStyle = `rgba(255,255,255,${(0.35 + blackHoleCharge * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, diskR * 0.78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Pitch-black singularity event horizon
+        ctx.fillStyle = "#040407";
+        ctx.beginPath();
+        ctx.arc(bx, by, diskR * 0.54, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${(0.6 * blackHoleCharge).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // LAYER 2.5: SHOOTING COMETS + #20 IDLE METEOR SHOWER
+      if (!isPaused && activeGameRef.current === "none") {
+        const idleMs = time - lastActivityTime;
+        if (idleMs > 25000 && !isIdleShower) {
+          isIdleShower = true;
+          nextCometTime = time;
+          window.dispatchEvent(new CustomEvent("canvas-idle-change", { detail: { idle: true } }));
+        }
+
+        const maxComets = isIdleShower ? 5 : 1;
+        if (cometsRef.current.length < maxComets && time >= nextCometTime) {
+          const fromLeft = isIdleShower ? Math.random() < 0.72 : Math.random() < 0.5;
+          cometsRef.current.push({
+            x: fromLeft ? -40 : width + 40,
+            y: height * (0.05 + Math.random() * 0.42),
+            vx: (fromLeft ? 1 : -1) * (520 + Math.random() * 280),
+            vy: 130 + Math.random() * 140,
+            life: 0,
+            maxLife: 1.35 + Math.random() * 0.35,
+            hue: (lc.hueBase + (isIdleShower ? Math.random() * 90 : 40)) % 360,
+          });
+          nextCometTime = isIdleShower
+            ? time + 950 + Math.random() * 1100
+            : time + 16000 + Math.random() * 14000;
+        }
+      }
+
+      if (cometsRef.current.length > 0) {
+        const nextComets: ShootingComet[] = [];
+        for (let i = 0; i < cometsRef.current.length; i++) {
+          const c = cometsRef.current[i];
+          if (!isPaused) {
+            c.life += dt;
+            c.x += c.vx * dt;
+            c.y += c.vy * dt;
+          }
+          const progress = c.life / c.maxLife;
+          if (progress < 1 && c.x > -160 && c.x < width + 160 && c.y < height + 100) {
+            const alpha = Math.sin(progress * Math.PI) * 0.88;
+            const tailX = c.x - c.vx * 0.16;
+            const tailY = c.y - c.vy * 0.16;
+            const grad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
+            grad.addColorStop(0, `hsla(${c.hue | 0}, 95%, 82%, ${alpha.toFixed(2)})`);
+            grad.addColorStop(0.4, `hsla(${c.hue | 0}, 90%, 60%, ${(alpha * 0.45).toFixed(2)})`);
+            grad.addColorStop(1, `hsla(${c.hue | 0}, 90%, 60%, 0)`);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(c.x, c.y);
+            ctx.lineTo(tailX, tailY);
+            ctx.stroke();
+            ctx.lineCap = "butt";
+
+            ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            nextComets.push(c);
+          }
+        }
+        cometsRef.current = nextComets;
+      }
+
+      // LAYER 2.8: INTEGRATED MINI-ARCADE GAMES (#1 POLYGON DEFENDER & #15 CONNECT THE STARS NB)
+      const curGame = activeGameRef.current;
+      if (curGame === "defender") {
+        const st = arcadeStateRef.current;
+        if (!st.finished && !isPaused) {
+          const prevSec = Math.ceil(st.timeLeft);
+          st.timeLeft = Math.max(0, st.timeLeft - dt);
+          if (Math.ceil(st.timeLeft) !== prevSec) {
+            if (st.timeLeft <= 0) {
+              st.finished = true;
+              spawnBurst(width * 0.5, height * 0.4, true);
+            }
+            emitArcadeUpdate();
+          }
+
+          st.spawnAccum += dt;
+          if (st.spawnAccum >= 0.72 && defenderTargetsRef.current.length < 10) {
+            st.spawnAccum = 0;
+            const gold = Math.random() < 0.22;
+            defenderTargetsRef.current.push({
+              x: 60 + Math.random() * Math.max(80, width - 120),
+              y: -36,
+              vx: (Math.random() - 0.5) * (gold ? 130 : 75),
+              vy: (gold ? 125 : 72) + Math.random() * 55,
+              r: gold ? 22 : 28 + Math.random() * 10,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 3.2,
+              sides: gold ? 4 : 5 + Math.floor(Math.random() * 3),
+              gold,
+            });
+          }
+        }
+
+        // Render & update targets
+        const nextTargets: DefenderTarget[] = [];
+        for (let i = 0; i < defenderTargetsRef.current.length; i++) {
+          const t = defenderTargetsRef.current[i];
+          if (!isPaused && !st.finished) {
+            t.x += t.vx * dt;
+            t.y += t.vy * dt;
+            t.rot += t.vrot * dt;
+            if (t.x < t.r + 20 || t.x > width - t.r - 20) t.vx *= -1;
+          }
+          if (t.y < height + 50) {
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.rotate(t.rot);
+            ctx.beginPath();
+            for (let k = 0; k < t.sides; k++) {
+              const ang = (k / t.sides) * Math.PI * 2;
+              const px = Math.cos(ang) * t.r;
+              const py = Math.sin(ang) * t.r;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = t.gold ? "rgba(251,191,36,0.24)" : `rgba(${sr},${sg},${sb},0.22)`;
+            ctx.fill();
+            ctx.strokeStyle = t.gold ? "rgba(253,224,71,0.95)" : `rgba(${ar},${ag},${ab},0.95)`;
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            // Inner bullseye dot
+            ctx.fillStyle = t.gold ? "#fef08a" : "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            nextTargets.push(t);
+          }
+        }
+        defenderTargetsRef.current = nextTargets;
+
+        // Render laser beams
+        const nextLasers: LaserBeam[] = [];
+        for (let i = 0; i < lasersRef.current.length; i++) {
+          const l = lasersRef.current[i];
+          l.life += dt;
+          if (l.life < l.maxLife) {
+            const alpha = 1 - l.life / l.maxLife;
+            ctx.strokeStyle = l.hit
+              ? `rgba(255,255,255,${alpha.toFixed(2)})`
+              : `rgba(${ar},${ag},${ab},${(alpha * 0.85).toFixed(2)})`;
+            ctx.lineWidth = l.hit ? 3.5 : 2;
+            ctx.beginPath();
+            ctx.moveTo(l.x1, l.y1);
+            ctx.lineTo(l.x2, l.y2);
+            ctx.stroke();
+            nextLasers.push(l);
+          }
+        }
+        lasersRef.current = nextLasers;
+
+        // Floating +score popups
+        const nextFloats: FloatScore[] = [];
+        ctx.font = "700 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        for (let i = 0; i < floatScoresRef.current.length; i++) {
+          const f = floatScoresRef.current[i];
+          f.life += dt;
+          f.y -= 48 * dt;
+          if (f.life < f.maxLife) {
+            const alpha = 1 - f.life / f.maxLife;
+            ctx.fillStyle = f.gold
+              ? `rgba(253,224,71,${alpha.toFixed(2)})`
+              : `rgba(255,255,255,${alpha.toFixed(2)})`;
+            ctx.fillText(f.text, f.x, f.y);
+            nextFloats.push(f);
+          }
+        }
+        ctx.textAlign = "start";
+        floatScoresRef.current = nextFloats;
+
+        // Crisp aiming crosshair at mouse cursor
+        if (mouse.active && !st.finished) {
+          ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.9)`;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(mouse.x, mouse.y, 16, 0, Math.PI * 2);
+          ctx.moveTo(mouse.x - 24, mouse.y);
+          ctx.lineTo(mouse.x - 10, mouse.y);
+          ctx.moveTo(mouse.x + 10, mouse.y);
+          ctx.lineTo(mouse.x + 24, mouse.y);
+          ctx.moveTo(mouse.x, mouse.y - 24);
+          ctx.lineTo(mouse.x, mouse.y - 10);
+          ctx.moveTo(mouse.x, mouse.y + 10);
+          ctx.lineTo(mouse.x, mouse.y + 24);
+          ctx.stroke();
+        }
+      } else if (curGame === "stars") {
+        const st = arcadeStateRef.current;
+        const positions = NB_STAR_NODES.map((_, idx) => getStarScreenPos(idx));
+
+        // Faint dashed blueprint guide for the NB constellation
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = `rgba(${sr},${sg},${sb},0.22)`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 1; i < positions.length; i++) {
+          if (NB_STAR_NODES[i].letter !== NB_STAR_NODES[i - 1].letter) continue;
+          ctx.moveTo(positions[i - 1].x, positions[i - 1].y);
+          ctx.lineTo(positions[i].x, positions[i].y);
+        }
+        // Close B top loop visually
+        ctx.moveTo(positions[10].x, positions[10].y);
+        ctx.lineTo(positions[4].x, positions[4].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Bright completed constellation lines
+        if (st.starStep > 1) {
+          ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.95)`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          for (let i = 1; i < st.starStep; i++) {
+            if (NB_STAR_NODES[i].letter !== NB_STAR_NODES[i - 1].letter) continue;
+            ctx.moveTo(positions[i - 1].x, positions[i - 1].y);
+            ctx.lineTo(positions[i].x, positions[i].y);
+          }
+          if (st.starStep >= NB_STAR_NODES.length) {
+            ctx.moveTo(positions[10].x, positions[10].y);
+            ctx.lineTo(positions[4].x, positions[4].y);
+          }
+          ctx.stroke();
+        }
+
+        // Draw all 11 stars + pulsing target ring on the active next star!
+        for (let i = 0; i < positions.length; i++) {
+          const pos = positions[i];
+          const done = i < st.starStep;
+          const isTarget = i === st.starStep && !st.finished;
+
+          if (isTarget) {
+            const pulseR = 16 + Math.sin(timeSec * 6) * 5;
+            ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.95)`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, pulseR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = done
+            ? "#ffffff"
+            : isTarget
+            ? `rgba(${ar},${ag},${ab},1)`
+            : `rgba(${sr},${sg},${sb},0.55)`;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, done ? 6 : isTarget ? 7.5 : 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -1804,6 +2420,8 @@ export default function LowPolyCanvas({
     return () => {
       if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScrollActivity);
+      window.removeEventListener("keydown", handleKeyActivity);
       window.removeEventListener("canvas-avatar-burst", handleAvatarBurst);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (interactive) {
@@ -1819,13 +2437,23 @@ export default function LowPolyCanvas({
     };
   }, [initGeometry, initRain, createRainShape, interactive]);
 
+  const isInteractiveGame = activeGame === "defender" || activeGame === "stars";
+
   return (
-    <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden">
+    <div
+      className={`fixed inset-0 overflow-hidden transition-colors duration-300 ${
+        isInteractiveGame
+          ? "pointer-events-auto z-[45] bg-black/45 cursor-crosshair"
+          : "pointer-events-none z-[1]"
+      }`}
+    >
       <canvas ref={canvasRef} className="w-full h-full block" style={{ opacity: 0.96 }} />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/40 via-transparent to-black/72"
-      />
+      {!isInteractiveGame && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/40 via-transparent to-black/72"
+        />
+      )}
     </div>
   );
 }

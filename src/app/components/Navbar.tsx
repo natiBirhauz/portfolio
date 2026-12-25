@@ -160,21 +160,28 @@ export default function Navbar() {
           <LiveFpsBadge />
         </div>
 
-        {/* Center: Sleek Desktop Nav Pill with Scroll-Spy */}
+        {/* Center: Sleek Desktop Nav Pill with Smooth Sliding layoutId Indicator (#5) */}
         <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-zinc-950/78 p-1 backdrop-blur-md md:flex">
           {navLinks.map(({ id, href, label }) => {
             const isActive = activeSection === id;
             return (
-              <li key={href}>
+              <li key={href} className="relative">
                 <a
                   href={href}
                   onClick={(e) => handleNavClick(e, href, false)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
+                  className={`relative z-10 block rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? "accent-surface border font-semibold"
-                      : "border border-transparent text-zinc-400 hover:bg-white/10 hover:text-white"
+                      ? "font-semibold accent-text"
+                      : "text-zinc-400 hover:text-white"
                   }`}
                 >
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 -z-10 rounded-full border accent-surface"
+                    />
+                  )}
                   {label}
                 </a>
               </li>

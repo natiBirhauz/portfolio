@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../../context/LangContext";
+import TokenAttentionPanel from "./TokenAttentionPanel";
 import {
   BotAction,
   describeBotAction,
@@ -104,6 +105,7 @@ export default function ChatAgent() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
+  const [showBrain, setShowBrain] = useState(false);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -136,16 +138,16 @@ export default function ChatAgent() {
     () =>
       isHe
         ? [
-            "מה היכולות העיקריות של נתי?",
+            "מה מייחד את נתי כמהנדס AI?",
+            "שנה רקע לגשם קוד וצבע לאדום 🎨",
+            "בוא נשחק משחק ארקייד 🎯",
             "איך נבנה DataMap ומה תפקיד ה-RAG?",
-            "שנה רקע לגשם קוד וצבע לסגול 🎨",
-            "יש סודות באתר?",
           ]
         : [
-            "What are Nati's core AI & Full-Stack skills?",
+            "What makes Nati stand out as an AI engineer?",
+            "Switch to Code Rain & Red 🎨",
+            "Launch arcade game 🎯",
             "How was DataMap built and what role does RAG play?",
-            "Switch background to Code Rain & Purple 🎨",
-            "Any hidden Easter eggs?",
           ],
     [isHe]
   );
@@ -435,9 +437,14 @@ export default function ChatAgent() {
     }
   };
 
+  const lastUserPrompt = useMemo(() => {
+    const found = [...messages].reverse().find((m) => m.role === "user");
+    return found?.content || "";
+  }, [messages]);
+
   return (
     <div className="w-full max-w-4xl mx-auto">
-      <div className="relative rounded-2xl border border-white/12 bg-zinc-950/85 p-4 sm:p-6 md:p-8 backdrop-blur-md shadow-2xl">
+      <div className="conic-border-beam relative rounded-2xl border border-white/12 bg-zinc-950/86 p-4 sm:p-6 md:p-8 backdrop-blur-md shadow-2xl">
         <span className="canvas-crosshair -top-[6px] -left-[6px]" />
         <span className="canvas-crosshair -top-[6px] -right-[6px]" />
         <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
@@ -467,13 +474,24 @@ export default function ChatAgent() {
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {isHe
-                  ? "שאל על נתי והפרויקטים — או בקש ממני לשנות רקע, צבע או לגלול באתר!"
-                  : "Ask about Nati & projects — or tell me to change colors, switch backgrounds, or navigate!"}
+                  ? "שאל על נתי והפרויקטים — או בקש ממני לשנות צבע, רקע או להפעיל משחק!"
+                  : "Ask about Nati & projects — or tell me to switch colors, backgrounds, or launch a game!"}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBrain((v) => !v)}
+              className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-all cursor-pointer ${
+                showBrain
+                  ? "accent-surface shadow-sm"
+                  : "border-white/12 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              {isHe ? "🧠 מוח ה-AI" : "🧠 Attention"}
+            </button>
             {messages.length > 0 && (
               <button
                 type="button"
@@ -483,12 +501,15 @@ export default function ChatAgent() {
                 {isHe ? "נקה שיחה" : "Clear"}
               </button>
             )}
-            <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-zinc-400">
-              <span className="inline-block h-1.5 w-1.5 rounded-full accent-dot" />
-              <span>{isHe ? "RAG פעיל" : "RAG Active"}</span>
-            </div>
           </div>
         </div>
+
+        {/* #9 — Interactive AI Token Attention Visualizer right inside NATI-BOT */}
+        <AnimatePresence>
+          {showBrain && (
+            <TokenAttentionPanel text={input || lastUserPrompt} isHe={isHe} />
+          )}
+        </AnimatePresence>
 
         {/* Message Thread */}
         <div

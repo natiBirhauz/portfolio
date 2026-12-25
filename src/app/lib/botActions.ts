@@ -5,7 +5,9 @@ export type BotActionType =
   | "dynamic"
   | "burst"
   | "lang"
-  | "project";
+  | "project"
+  | "surprise"
+  | "game";
 
 export interface BotAction {
   type: BotActionType;
@@ -29,7 +31,6 @@ export function parseBotActions(text: string): { cleanText: string; actions: Bot
 }
 
 export function stripPartialActionTag(text: string): string {
-  // Hides complete tags AND any in-progress trailing `[[...` while streaming
   return text
     .replace(ACTION_TAG_REGEX, "")
     .replace(/\[\[[^\]]*$/i, "");
@@ -62,6 +63,7 @@ export function describeBotAction(action: BotAction, isHe: boolean): string {
         emerald: "צבע שונה לירוק",
         cyan: "צבע שונה לכחול",
         violet: "צבע שונה לסגול",
+        red: "צבע שונה לאדום",
         amber: "צבע שונה לזהב",
         aurora: "צבע שונה לצבעוני",
         mono: "צבע שונה ללבן-אפור",
@@ -70,6 +72,7 @@ export function describeBotAction(action: BotAction, isHe: boolean): string {
         emerald: "Palette → Green",
         cyan: "Palette → Blue",
         violet: "Palette → Purple",
+        red: "Palette → Red",
         amber: "Palette → Gold",
         aurora: "Palette → Colorful",
         mono: "Palette → Silver",
@@ -109,6 +112,16 @@ export function describeBotAction(action: BotAction, isHe: boolean): string {
         : "Live Color Flow ON";
     case "burst":
       return isHe ? "בום! זיקוקים הופעלו" : "BOOM! Fireworks launched";
+    case "surprise":
+      return isHe ? "הגרלתי שילוב רקע חדש 🎲" : "Rolled a surprise theme 🎲";
+    case "game":
+      return isHe
+        ? action.value === "stars"
+          ? "משחק כוכבים NB הופעל ✨"
+          : "משחק Polygon Defender הופעל 🎯"
+        : action.value === "stars"
+        ? "Launched Star NB Game ✨"
+        : "Launched Polygon Defender 🎯";
     case "lang":
       return action.value === "en" ? "Switched to English" : "עברתי לעברית";
     case "project":

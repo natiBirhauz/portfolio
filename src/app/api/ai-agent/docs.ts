@@ -72,12 +72,12 @@ export const AGENT_DOCS: AgentDoc[] = [
   },
   {
     id: "experience-bezeq-scratch",
-    title: "Experience at Bezeq and Teaching Scratch",
-    keywords: ["bezeq", "fiber", "dslam", "scratch", "teacher", "teaching", "בזק", "סיבים", "הוראה", "מורה", "סקרץ"],
+    title: "Experience at Bezeq, Teaching Scratch, Freelance Design & Amitsim",
+    keywords: ["bezeq", "fiber", "dslam", "scratch", "teacher", "teaching", "freelance", "wordpress", "photoshop", "amitsim", "android", "בזק", "סיבים", "הוראה", "מורה", "סקרץ", "פרילנס", "עיצוב", "אמיצים", "אנדרואיד"],
     textEn:
-      "Internet and Telephony Technician at Bezeq Ltd (2016 to 2017), handling broadband fiber infrastructure, DSLAM units, and business communications. Scratch Programming Teacher on scholarship (2020 to 2022), teaching programming fundamentals and algorithmic logic to students.",
+      "Internet and Telephony Technician at Bezeq Ltd (2016 to 2017), handling broadband fiber infrastructure, DSLAM units, and business communications. Scratch Programming Teacher on scholarship (2020 to 2022), teaching algorithmic thinking to students. Earlier Freelance Web & Graphic Designer (2010 to 2012) building websites and print/digital design with WordPress, Photoshop, and Illustrator. Also built the Amitsim organization web app (React + Firebase) and multiple Android apps (scoring 100 in Android Development).",
     textHe:
-      "טכנאי אינטרנט וטלפוניה בבזק (2016–2017) בטיפול בתשתיות סיבים אופטיים, יחידות DSLAM וטלפוניה עסקית. בנוסף שימש כמורה לתכנות ב-Scratch במסגרת מלגה (2020–2022) ולימד תלמידים יסודות תכנות וחשיבה אלגוריתמית.",
+      "טכנאי אינטרנט וטלפוניה בבזק (2016–2017) בטיפול בתשתיות סיבים אופטיים, יחידות DSLAM וטלפוניה עסקית. מורה לתכנות ב-Scratch במסגרת מלגה (2020–2022) להוראת יסודות תכנות וחשיבה אלגוריתמית. עוד בגיל צעיר עבד כפרילנסר בעיצוב ובניית אתרים (2010–2012) עם WordPress, Photoshop ו-Illustrator, ובנוסף בנה את אפליקציית הווב לארגון אמיצים (React ו-Firebase) ואפליקציות אנדרואיד (ציון 100 בקורס פיתוח אנדרואיד).",
   },
   {
     id: "datamap",
@@ -118,11 +118,11 @@ export const AGENT_DOCS: AgentDoc[] = [
   {
     id: "portfolio-site",
     title: "Interactive Portfolio Architecture and NATI-BOT",
-    keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "matrix", "stars", "voice", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט"],
+    keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "matrix", "stars", "voice", "arcade", "game", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט", "משחק"],
     textEn:
-      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing interactive canvas with 8 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, Spiral Vortex, Code Rain Matrix, and Starfield Constellations), 6 color palettes with live Dynamic Color Flow synced across the entire UI, optional cursor sparkle trail, scroll-reactive lighting, mixed falling 3D shapes with a 3/3 rare rainbow crystal mini-game, interactive hologram 3D portrait flip, bilingual Case Study project modals, Hebrew-first RTL & English support, and NATI-BOT — a streaming Edge RAG AI assistant with live website control and voice mic input.",
+      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing interactive canvas with 8 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network, Energy Waves, Spiral Vortex, Code Rain Matrix, and Starfield), 7 color palettes (including Red) with live Color Flow, a serene mirror-river scroll reflection, Black Hole Supernova long-press, an integrated Mini-Arcade Hub (Polygon Defender, Connect the Stars NB, and 3/3 Rare Crystal Hunt), hologram 3D portrait flip, bilingual Case Study project modals, and NATI-BOT with RAG, live Token Attention visualizer, voice mic input, and live site control.",
     textHe:
-      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס אינטראקטיבי עם התאמת ביצועים אוטומטית ו-8 עולמות ויזואליים נבדלים (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה, ספירלה, גשם קוד ושמי כוכבים), 6 צבעים ומעבר צבעים חי המסונכרן לכל האתר, ניצוצות עכבר, תאורה המגיבה לגלילה, משחק תפיסת 3/3 יהלומים נדירים, היפוך תמונת הולוגרמה ב-3D, חלונות Case Study טכניים לכל פרויקט, ואת NATI-BOT בסטרימינג על Edge עם RAG, קלט קולי ושליטה חיה באתר.",
+      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס חכם עם 8 עולמות ויזואליים, 7 צבעים (כולל אדום) ומעבר צבעים חי, אפקט השתקפות נהר דיגיטלי בגלילה, חור שחור שמתפוצץ לסופר-נובה בלחיצה ארוכה, מרכז משחקי ארקייד (Polygon Defender, חיבור כוכבי NB וציד 3/3 יהלומים נדירים), היפוך תמונת הולוגרמה ב-3D, חלונות Case Study לכל פרויקט, ואת NATI-BOT בסטרימינג עם RAG, מציג Token Attention חי, קלט קולי ושליטה ישירה באתר.",
   },
   {
     id: "personality",

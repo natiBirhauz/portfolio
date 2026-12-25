@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../context/LangContext";
 
@@ -9,7 +9,7 @@ export interface ProjectModalData {
   index: string;
   title: string;
   highlight: string;
-  image: string;
+  images: readonly string[];
   link: string;
   git: string | null;
   download: string | null;
@@ -28,11 +28,21 @@ interface Props {
 export default function ProjectModal({ project, onClose }: Props) {
   const { lang, t } = useLang();
   const isHe = lang === "he";
+  const [imgIdx, setImgIdx] = useState(0);
+
+  useEffect(() => {
+    setImgIdx(0);
+  }, [project?.index]);
 
   useEffect(() => {
     if (!project) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowRight") {
+        setImgIdx((i) => (i + 1) % project.images.length);
+      } else if (e.key === "ArrowLeft") {
+        setImgIdx((i) => (i - 1 + project.images.length) % project.images.length);
+      }
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
@@ -41,6 +51,8 @@ export default function ProjectModal({ project, onClose }: Props) {
       window.removeEventListener("keydown", onKey);
     };
   }, [project, onClose]);
+
+  const currentImg = project?.images[imgIdx] || project?.images[0] || "";
 
   return (
     <AnimatePresence>
@@ -65,28 +77,77 @@ export default function ProjectModal({ project, onClose }: Props) {
               boxShadow: "0 30px 80px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.1)",
             }}
           >
-            {/* Hero Image Banner */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
-              <Image
-                src={project.image}
-                alt={project.title}
-                fill
-                sizes="(max-width: 768px) 100vw, 672px"
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/35 to-transparent" />
+            {/* Interactive Multi-Screenshot Banner */}
+            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-zinc-900">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentImg}
+                  initial={{ opacity: 0.25 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0.25 }}
+                  transition={{ duration: 0.22 }}
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={currentImg}
+                    alt={`${project.title} ${imgIdx + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 672px"
+                    className="object-cover"
+                  />
+                </motion.div>
+              </AnimatePresence>
+              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/25 to-transparent" />
 
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={isHe ? "סגור" : "Close"}
-                className="absolute top-3.5 end-3.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
+                className="absolute top-3.5 end-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
               </button>
+
+              {/* Screenshot switcher controls when multiple views exist */}
+              {project.images.length > 1 && (
+                <div
+                  dir="ltr"
+                  className="absolute top-3.5 start-3.5 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-1 backdrop-blur-md"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImgIdx((i) => (i - 1 + project.images.length) % project.images.length)
+                    }
+                    aria-label="Previous screenshot"
+                    className="px-1 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                  >
+                    ‹
+                  </button>
+                  {project.images.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setImgIdx(idx)}
+                      aria-label={`Screenshot ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === imgIdx ? "w-5 accent-dot" : "w-1.5 bg-white/35 hover:bg-white/60"
+                      }`}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setImgIdx((i) => (i + 1) % project.images.length)}
+                    aria-label="Next screenshot"
+                    className="px-1 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                  >
+                    ›
+                  </button>
+                </div>
+              )}
 
               <div className="absolute bottom-4 inset-x-5 sm:inset-x-7">
                 <span className="font-mono text-xs font-semibold accent-text">

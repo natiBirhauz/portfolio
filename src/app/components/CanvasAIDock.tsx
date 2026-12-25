@@ -20,6 +20,7 @@ interface Props {
   paused: boolean;
   onTogglePaused: () => void;
   onReset: () => void;
+  onSurprise: () => void;
 }
 
 const MODES: {
@@ -147,6 +148,7 @@ export default function CanvasAIDock({
   paused,
   onTogglePaused,
   onReset,
+  onSurprise,
 }: Props) {
   const { lang } = useLang();
   const isHe = lang === "he";
@@ -205,6 +207,14 @@ export default function CanvasAIDock({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={onSurprise}
+                  title={isHe ? "הגרל שילוב מפתיע!" : "Roll a surprise theme!"}
+                  className="rounded-full border accent-surface px-2.5 py-1 text-[11px] font-semibold transition-all hover:opacity-90 active:scale-95 cursor-pointer"
+                >
+                  {isHe ? "🎲 הפתע אותי" : "🎲 Surprise"}
+                </button>
+                <button
+                  type="button"
                   onClick={onTogglePaused}
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                     paused
@@ -212,7 +222,7 @@ export default function CanvasAIDock({
                       : "border-white/12 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white"
                   }`}
                 >
-                  {paused ? (isHe ? "▶ הפעל" : "▶ Play") : isHe ? "⏸ השהה" : "⏸ Pause"}
+                  {paused ? (isHe ? "▶" : "▶") : "⏸"}
                 </button>
                 <button
                   type="button"
@@ -253,26 +263,14 @@ export default function CanvasAIDock({
               </div>
             </div>
 
-            {/* 2. Colors + Dynamic Flow */}
+            {/* 2. Colors (7 palettes + Color Flow in clean balanced 4x2 grid!) */}
             <div className="mt-3.5 border-t border-white/10 pt-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-zinc-400">
                   {isHe ? "צבעים" : "Colors"}
                 </span>
-                <button
-                  type="button"
-                  onClick={onToggleDynamicColors}
-                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                    dynamicColors
-                      ? "accent-surface shadow-sm"
-                      : "border-white/12 bg-white/[0.04] text-zinc-400 hover:border-white/25 hover:text-white"
-                  }`}
-                >
-                  <span>🌈</span>
-                  <span>{isHe ? "מעבר צבעים חי" : "Color Flow"}</span>
-                </button>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5">
                 {PALETTE_LIST.map((p) => {
                   const active = !dynamicColors && palette === p.id;
                   return (
@@ -280,19 +278,31 @@ export default function CanvasAIDock({
                       key={p.id}
                       type="button"
                       onClick={() => onPaletteChange(p.id)}
-                      className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-start text-xs transition-all cursor-pointer ${
+                      className={`flex items-center gap-1.5 rounded-xl border px-2 py-2 text-start text-[11px] transition-all cursor-pointer ${
                         active
                           ? `border-white/35 bg-white/12 text-white font-semibold ring-1 ${p.ringClass}`
                           : "border-white/8 bg-white/[0.02] text-zinc-300 hover:border-white/20 hover:text-white"
                       }`}
                     >
                       <span
-                        className={`h-3 w-3 shrink-0 rounded-full bg-gradient-to-tr ${p.swatchClass}`}
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full bg-gradient-to-tr ${p.swatchClass}`}
                       />
                       <span className="truncate">{isHe ? p.labelHe : p.labelEn}</span>
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={onToggleDynamicColors}
+                  className={`flex items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition-all cursor-pointer ${
+                    dynamicColors
+                      ? "accent-surface shadow-sm"
+                      : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <span>🌈</span>
+                  <span className="truncate">{isHe ? "חי" : "Flow"}</span>
+                </button>
               </div>
             </div>
 

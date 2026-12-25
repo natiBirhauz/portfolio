@@ -103,50 +103,82 @@ function generateLocalAnswer(
   const eq = effectiveQuery.toLowerCase();
 
   // 0. Live Agent UI Control Commands (NATI-BOT actually controls the portfolio!)
-  const wantsChange = /שנה|החלף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תעשה|מצב |צבע |רקע |change|switch|turn on|set |show me|scroll|open |launch|make it|mode |color |theme |boom|בום|פיצוץ|זיקוקים/.test(
-    q
-  );
-  if (wantsChange) {
+  const wantsChange =
+    /שנה|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תפתח|תעשה|מצב |צבע |רקע |הפתע|הגרל|שחק|משחק ארקייד|משחק כוכבים|change|switch|turn on|turn off|set |show me|scroll|open |launch|make it|mode |color |theme |surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(
+      q
+    );
+  const asksAboutColorOrBg =
+    /רקע|צבע|סגנון|תמה|theme|color|colour|palette|background|mode/.test(q);
+
+  if (wantsChange || asksAboutColorOrBg) {
     const actions: string[] = [];
     const notesHe: string[] = [];
     const notesEn: string[] = [];
 
-    if (/מעבר צבעים|צבעים דינאמ|color flow|dynamic color|rainbow mode/.test(q)) {
+    // Surprise / random combo
+    if (/הפתע|הגרל|אקראי|רנדומ|surprise|random/.test(q)) {
+      actions.push("[[ACTION:surprise]]");
+      notesHe.push("הגרלתי לך שילוב רקע וצבע מפתיע");
+      notesEn.push("rolled a fresh surprise background & color combo");
+    }
+
+    // Mini-games launcher
+    if (/משחק כוכבים|קונסטלצ|constellation|star game/.test(q)) {
+      actions.push("[[ACTION:game:stars]]");
+      notesHe.push("הפעלתי את משחק הכוכבים NB");
+      notesEn.push("launched the Connect-the-Stars NB game");
+    } else if (
+      /בוא נשחק|הפעל משחק|פתח משחק|משחק ארקייד|polygon defender|play a game|launch game|start game|arcade/.test(
+        q
+      )
+    ) {
+      actions.push("[[ACTION:game:defender]]");
+      notesHe.push("הפעלתי את משחק ה-Polygon Defender על הרקע");
+      notesEn.push("launched Polygon Defender right on the canvas");
+    }
+
+    // Colors (7 real palettes + smart synonyms for every common color!)
+    if (/מעבר צבעים|צבעים דינאמ|צבעים חיים|color flow|dynamic color|rainbow mode/.test(q)) {
       const turnOff = /כבה|בטל|עצור|off|stop/.test(q);
       actions.push(`[[ACTION:dynamic:${turnOff ? "off" : "on"}]]`);
       notesHe.push(turnOff ? "כיביתי את מעבר הצבעים החי" : "הפעלתי את מעבר הצבעים החי");
       notesEn.push(turnOff ? "turned off live Color Flow" : "enabled live Color Flow");
-    } else if (/סגול|purple|violet/.test(q)) {
+    } else if (/אדום|אדומ|בורדו|אש|דם|red|crimson|scarlet|ruby/.test(q)) {
+      actions.push("[[ACTION:palette:red]]");
+      notesHe.push("שיניתי את צבע האתר לאדום");
+      notesEn.push("switched the site palette to Red");
+    } else if (/סגול|סגול|ורוד|מגנטה|מג׳נטה|לילך|purple|violet|pink|magenta/.test(q)) {
       actions.push("[[ACTION:palette:violet]]");
       notesHe.push("שיניתי את צבע האתר לסגול");
       notesEn.push("switched the site palette to Purple");
-    } else if (/כחול|ציאן|blue|cyan/.test(q)) {
+    } else if (/כחול|ציאן|טורקיז|תכלת|blue|cyan|turquoise|aqua|sky/.test(q)) {
       actions.push("[[ACTION:palette:cyan]]");
       notesHe.push("שיניתי את צבע האתר לכחול");
       notesEn.push("switched the site palette to Blue");
-    } else if (/זהב|כתום|gold|amber|orange/.test(q)) {
+    } else if (/זהב|כתום|צהוב|gold|amber|orange|yellow/.test(q)) {
       actions.push("[[ACTION:palette:amber]]");
       notesHe.push("שיניתי את צבע האתר לזהב");
       notesEn.push("switched the site palette to Gold");
-    } else if (/ירוק|אזמרגד|green|emerald/.test(q)) {
+    } else if (/ירוק|אזמרגד|green|emerald|lime/.test(q)) {
       actions.push("[[ACTION:palette:emerald]]");
       notesHe.push("שיניתי את צבע האתר לירוק");
       notesEn.push("switched the site palette to Green");
-    } else if (/צבעוני|אורורה|colorful|aurora/.test(q)) {
+    } else if (/צבעוני|אורורה|קשת|colorful|aurora|rainbow/.test(q)) {
       actions.push("[[ACTION:palette:aurora]]");
       notesHe.push("שיניתי את צבע האתר לצבעוני");
       notesEn.push("switched the site palette to Colorful");
-    } else if (/לבן|אפור|כסף|silver|mono|white/.test(q)) {
+    } else if (/לבן|אפור|כסף|שחור|מונו|silver|mono|white|gray|grey|black/.test(q)) {
       actions.push("[[ACTION:palette:mono]]");
       notesHe.push("שיניתי את צבע האתר ללבן-אפור");
       notesEn.push("switched the site palette to Silver");
     }
 
+    // 8 Visual Worlds
     if (/מטריקס|גשם קוד|matrix|code rain/.test(q)) {
       actions.push("[[ACTION:mode:matrix]]");
       notesHe.push("הפעלתי את רקע גשם הקוד");
       notesEn.push("switched the background to Code Rain");
-    } else if (/כוכבים|שמיים|stars|starfield|constellation/.test(q)) {
+    } else if (/כוכבים|שמיים|חלל|stars|starfield|space/.test(q)) {
       actions.push("[[ACTION:mode:stars]]");
       notesHe.push("הפעלתי את רקע שמי הכוכבים");
       notesEn.push("switched the background to Starfield");
@@ -182,11 +214,11 @@ function generateLocalAnswer(
       notesEn.push("launched rainbow fireworks across the screen");
     }
 
-    if (/לאנגלית|to english|english mode/.test(q)) {
+    if (/לאנגלית|to english|english mode|switch.*english/.test(q)) {
       actions.push("[[ACTION:lang:en]]");
       notesHe.push("העברתי את האתר לאנגלית");
       notesEn.push("switched the site to English");
-    } else if (/לעברית|to hebrew|hebrew mode/.test(q)) {
+    } else if (/לעברית|to hebrew|hebrew mode|switch.*hebrew/.test(q)) {
       actions.push("[[ACTION:lang:he]]");
       notesHe.push("העברתי את האתר לעברית");
       notesEn.push("switched the site to Hebrew");
@@ -212,15 +244,15 @@ function generateLocalAnswer(
       actions.push("[[ACTION:project:4]]");
       notesHe.push("פתחתי את הפירוט הטכני של OpenBars");
       notesEn.push("opened the OpenBars Case Study");
-    } else if (/פרויקטים|projects/.test(q)) {
+    } else if (wantsChange && /פרויקטים|projects/.test(q)) {
       actions.push("[[ACTION:scroll:projects]]");
       notesHe.push("גללתי ישר לאזור הפרויקטים");
       notesEn.push("scrolled straight to the Projects section");
-    } else if (/כישורים|skills/.test(q)) {
+    } else if (wantsChange && /כישורים|skills/.test(q)) {
       actions.push("[[ACTION:scroll:skills-section]]");
       notesHe.push("גללתי לאזור הכישורים");
       notesEn.push("scrolled to the Skills section");
-    } else if (/צור קשר|contact/.test(q)) {
+    } else if (wantsChange && /צור קשר|contact/.test(q)) {
       actions.push("[[ACTION:scroll:contact]]");
       notesHe.push("גללתי לפרטי יצירת הקשר");
       notesEn.push("scrolled to Contact");
@@ -229,9 +261,62 @@ function generateLocalAnswer(
     if (actions.length > 0) {
       const tagBlock = actions.join(" ");
       return isHebrew
-        ? `בוצע! ${notesHe.join(" וגם ")}. רוצה לנסות עוד משהו מגניב על האתר או לשאול על אחד הפרויקטים? ${tagBlock}`
-        : `Done! I ${notesEn.join(" and ")}. Want to try another live site trick or dive into one of Nati's projects? ${tagBlock}`;
+        ? `בוצע! ${notesHe.join(" וגם ")}. רוצה לנסות עוד טריק על האתר או לשאול על אחד הפרויקטים של נתי? ${tagBlock}`
+        : `Done! I ${notesEn.join(" and ")}. Want to try another live site trick or explore one of Nati's projects? ${tagBlock}`;
     }
+
+    // Explicit helpful response when user asked to change to an unsupported color/mode (NEVER fall through to random bio!)
+    if (
+      wantsChange &&
+      asksAboutColorOrBg &&
+      !/איך נבנה|how was|מה זה|what is/.test(q)
+    ) {
+      return isHebrew
+        ? `אין לי את הסגנון או הצבע המדויק הזה עדיין, אבל אני יכול להחליף מיד לאחד מ-7 הצבעים שלי (ירוק, כחול, סגול, אדום, זהב, צבעוני, לבן-אפור) או ל-8 העולמות (משולשים, חלת דבש, קריסטלים, נוירונים, גלים, ספירלה, גשם קוד, כוכבים) — או להפעיל מעבר צבעים חי! מה בא לך שאפעיל?`
+        : `I don't have that exact theme yet, but I can instantly switch between 7 palettes (Green, Blue, Purple, Red, Gold, Colorful, Silver) and 8 worlds (Triangles, Honeycomb, Crystals, Neural Net, Waves, Vortex, Code Rain, Starfield) — or turn on live Color Flow! Which one should I activate?`;
+    }
+  }
+
+  // 0.5 Compliments, Gratitude & Warm Chit-Chat
+  if (
+    /^(תודה|תודה רבה|מגניב|אלוף|אהבתי|וואו|מעולה|אתר מטורף|יפה מאוד|thanks|thank you|cool|awesome|nice|amazing|wow|great)(\s|!|\?|\.)*$/i.test(
+      q
+    ) ||
+    /תודה רבה|כל הכבוד|אתר מדהים|אתר מטורף|אתר יפה/.test(q)
+  ) {
+    return isHebrew
+      ? `איזה כיף לשמוע! תודה רבה 🙌 אם בא לך להמשיך לגלות את האתר, אפשר לבקש ממני ״הפתע אותי״, להפעיל את משחק ה-Polygon Defender, או לשאול אותי איך נתי בנה את אחד הפרויקטים.`
+      : `Appreciate that so much! 🙌 Want to keep exploring? You can tell me "Surprise me", launch Polygon Defender right on the canvas, or ask how Nati engineered any of his AI projects.`;
+  }
+
+  // 0.6 Availability, Salary, Remote / Work Mode
+  if (
+    /שכר|משכורת|ציפיות שכר|זמין|פנוי לעבודה|מחפש עבודה|מרחוק|היברידי|משרה מלאה|salary|compensation|available|open to work|remote|hybrid|relocat|notice period/.test(
+      q
+    )
+  ) {
+    return isHebrew
+      ? `נתי פתוח כרגע להזדמנויות מאתגרות בתחומי הנדסת AI, סוכני LLM ופיתוח Full-Stack (משרה מלאה / היברידי / מרחוק, מבוסס בנתניה עם נגישות למרכז ולשרון). לגבי זמינות מדויקת, תנאים או תיאום שיחה קצרה — הכי טוב לפנות אליו ישירות:
+
+מייל: nati4455@gmail.com
+טלפון: 054-6350098
+לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/`
+      : `Nati is actively open to high-impact roles in AI Software Engineering, LLM Agents, and Full-Stack Development (based in Netanya, Israel — open to hybrid, on-site in central Israel, or remote). For exact availability, compensation, or scheduling a quick chat, reach him directly:
+
+Email: nati4455@gmail.com
+Phone: 054-6350098
+LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/`;
+  }
+
+  // 0.7 Off-topic Guard (playful, never robotic!)
+  if (
+    /מזג אוויר|בדיחה|פוליטיקה|מתכון|כדורגל|חדשות|weather|joke|politics|recipe|bitcoin|stock price/.test(
+      q
+    )
+  ) {
+    return isHebrew
+      ? `אני מומחה בעיקר בנתנאל בירהאוז ובפרויקטים שלו (וגם בלשלוט על האתר הזה בלייב 😉). אבל אם כבר הזכרת — תנסה להגיד לי ״שנה רקע לגשם קוד וצבע לאדום״ או ״בוא נשחק״, או שאל אותי מה מייחד את נתי כמהנדס AI!`
+      : `My specialty is Netanel Birhauz's engineering work — plus controlling this site live 😉. Try telling me "Switch to Code Rain & Red" or "Launch game", or ask what sets Nati apart as an AI engineer!`;
   }
 
   // 1. Identity & Name
@@ -449,10 +534,22 @@ Infrastructure & Networking: Enterprise TCP/IP, Cisco, Juniper, Check Point encr
   }
 
   // 14. Why hire Nati / Strengths
-  if (/למה לגייס|למה לבחור|חוזקות|יתרון|why hire|why nati|strengths/.test(eq)) {
+  if (/למה לגייס|למה לבחור|חוזקות|יתרון|מתאים למשר|למה נתי|why hire|why nati|strengths|stand out/.test(eq)) {
     return isHebrew
-      ? `מה שמייחד את נתי הוא השילוב הנדיר בין עומק הנדסי ב-AI (תואר שני בהתמחות AI + פרויקטים עובדים ב-LangGraph ו-RAG), יכולת Full-Stack מקצה לקצה, ומנהיגות מוכחת תחת לחץ ממאות ימי פיקוד ביחידת חושן-מבא וניסיון בפרויקטים ביטחוניים ברפאל ואלביט. הוא לומד מהר, משתלב טבעית בצוות ולוקח בעלות מלאה על משימות.`
-      : `What sets Nati apart is a rare mix of graduate-level AI engineering (M.Sc. + shipped LangGraph/RAG platforms), end-to-end Full-Stack delivery, and battle-tested team leadership from 400+ reserve days leading encrypted telecom teams in IDF Unit Hoshen-MABA and defense work with REFAEL and Elbit. He ramps up fast and owns problems end to end.`;
+      ? `שלוש סיבות שהופכות את נתי לגיוס נדיר לצוותי AI ו-Full-Stack:
+
+1. עומק AI פרקטי, לא רק תיאוריה: תואר שני (M.Sc) בהתמחות AI בעזריאלי לצד מערכות עובדות באוויר — DataMap (Embeddings + RAG), EmotionFlow-LLM (סוכני LangGraph בעברית ובאנגלית) והסוכן האינטראקטיבי שכאן באתר.
+2. חשיבת End-to-End של בונה מוצרים: כותב קוד מגיל 15, בעל רקע בעיצוב ו-UI/UX, ומרים מוצרי Full-Stack מלאים (Next.js, React 19, FastAPI, Python) שנראים ומרגישים חדים.
+3. עמידות, אחריות ומנהיגות אמיתית: מעל 400 ימי מילואים כמפקד צוות תשתיות תקשורת מוצפנות בחושן-מבא + עבודה במערכות ביטחוניות ברפאל ואלביט (סיווג 3).
+
+לשיחת היכרות קצרה: nati4455@gmail.com | 054-6350098`
+      : `Three reasons Nati stands out immediately for AI & Full-Stack engineering teams:
+
+1. Applied AI Depth, Not Just Slides: Pursuing an M.Sc. in Software Engineering (AI focus) while shipping live systems — DataMap (embeddings + RAG), EmotionFlow-LLM (bilingual LangGraph agents), and this live agent.
+2. Full End-to-End Product Ownership: Coding since age 15 with UI/UX design instincts, shipping complete FastAPI + Next.js/React 19 systems from backend architecture to crisp interfaces.
+3. Battle-Tested Leadership Under Pressure: 400+ active wartime reserve days commanding mission-critical encrypted telecom networks in IDF Unit Hoshen-MABA, plus defense integration at REFAEL and Elbit (Clearance 3).
+
+Quick intro: nati4455@gmail.com | 054-6350098`;
   }
 
   // 15. Certifications
@@ -489,16 +586,18 @@ IDF Unit Hoshen (2012–2015): 3 full years as Network Team Leader deploying wid
   }
 
   // 18. Work experience
-  if (/comm-it|commit|bezeq|refael|elbit|עבודה|תעסוק|רפאל|אלביט|בזק|scratch|סקרץ/.test(eq)) {
+  if (/comm-it|commit|bezeq|refael|elbit|freelance|amitsim|android|עבודה|תעסוק|רפאל|אלביט|בזק|scratch|סקרץ|פרילנס|אמיצים|אנדרואיד/.test(eq)) {
     return isHebrew
-      ? `ניסיון בתעשייה:
-QA ואינטגרטור ב-Comm-IT (2017–2018): פרויקטים ביטחוניים ברפאל ובאלביט מערכות בסיווג אזרחי 3 — פיתוח אוטומציה ב-Python, Java ואנדרואיד, ותפעול ציוד Cisco, Juniper ו-Check Point.
-טכנאי אינטרנט וטלפוניה בבזק (2016–2017): סיבים אופטיים, DSLAM ותקשורת עסקית.
-מורה ל-Scratch במסגרת מלגה (2020–2022): הוראת יסודות תכנות וחשיבה אלגוריתמית.`
-      : `Industry Experience:
-QA Engineer & Integrator at Comm-IT (2017–2018): Defense projects at REFAEL and Elbit Systems (Civil Clearance 3) — built automation tools in Python, Java, and Android; operated Cisco, Juniper, and Check Point equipment.
-Internet & Telephony Technician at Bezeq Ltd (2016–2017): Optical fiber, DSLAM units, and enterprise telephony.
-Scratch Teacher on scholarship (2020–2022): Taught programming logic to students.`;
+      ? `ניסיון בתעשייה ובהנדסה:
+
+Comm-IT (2017–2018) — QA ואינטגרטור בפרויקטים ביטחוניים עבור רפאל ואלביט מערכות (סיווג ביטחוני אזרחי 3): פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל ציוד ניתוב והצפנה של Cisco, Juniper ו-Check Point.
+בזק (2016–2017) — טכנאי אינטרנט וטלפוניה: תשתיות סיבים אופטיים, יחידות DSLAM ותקשורת עסקית.
+הוראה ופרויקטים נוספים: מורה לתכנות ב-Scratch במסגרת מלגה (2020–2022), פרילנסר בעיצוב ובניית אתרים (2010–2012 ב-WordPress, Photoshop ו-Illustrator), אפליקציית ווב לארגון אמיצים (React + Firebase) ואפליקציות אנדרואיד (ציון 100 בתואר).`
+      : `Industry & Engineering Experience:
+
+Comm-IT (2017–2018) — QA Engineer & Integrator on defense projects for REFAEL and Elbit Systems (Civil Security Clearance 3): built Python, Java, and Android automation tools and operated Cisco, Juniper, and Check Point routing/encryption gear.
+Bezeq Ltd (2016–2017) — Internet & Telephony Technician handling broadband fiber, DSLAM units, and enterprise telecom.
+Teaching & Additional Builds: Scratch programming teacher on scholarship (2020–2022), early freelance web/graphic designer (2010–2012, WordPress/Photoshop/Illustrator), the Amitsim web platform (React + Firebase), and Android apps (100 GPA).`;
   }
 
   // 19. Contact & Hiring (fixed LinkedIn URL!)
@@ -525,18 +624,22 @@ He is open to exciting roles in AI Software Engineering, LLM agents, and Full-St
   }
 
   // 20. Comprehensive Background / CV
-  if (/רקע|קורות חיים|קו"ח|קו״ח|רזומה|מי זה נתי|ספר.*על נתי|resume|\bcv\b|background|about nati/.test(eq)) {
+  if (/רקע|קורות חיים|קו"ח|קו״ח|רזומה|מי זה נתי|ספר.*על נתי|ספר עליו|מי הוא|מה הוא יודע|resume|\bcv\b|background|about nati|who is nati|tell me about him/.test(eq)) {
     return isHebrew
-      ? `נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה שמתכנת מגיל 15 ולומד כיום לתואר שני בהנדסת תוכנה (התמחות AI) במכללת עזריאלי.
+      ? `נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה שכותב קוד מגיל 15 ומשלב היום שלושה עולמות חזקים:
 
-הוא משלב פיתוח סוכני AI אוטונומיים (LangGraph), מערכות RAG ויישומי Full-Stack (כמו DataMap, EmotionFlow ו-OpenBars) עם ניסיון פיקודי עשיר מ-400+ ימי מילואים ביחידת חושן-מבא וניסיון ביטחוני ברפאל ואלביט דרך Comm-IT.
+בינה מלאכותית ומחקר: לומד לתואר שני בהנדסת תוכנה (M.Sc בהתמחות AI) במכללת עזריאלי אחרי תואר ראשון בממוצע 87 (100 ב-DevOps ואנדרואיד), ומפתח סוכני LangGraph, מערכות RAG ופרויקטי LLM חיים כמו DataMap ו-EmotionFlow.
+פיתוח Full-Stack ועיצוב: בונה מערכות קצה-לקצה ב-Next.js, React 19, TypeScript, Python ו-FastAPI עם עין חדה ל-UI/UX וגרפיקה.
+תשתיות ומנהיגות שטח: מעל 400 ימי מילואים כמפקד צוות תקשורת מוצפנת ביחידת חושן-מבא (Cisco, Juniper, Check Point) וניסיון ביטחוני ברפאל ואלביט.
 
-ליצירת קשר: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`
-      : `Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Developer from Netanya who has been coding since age 15 and is currently completing his M.Sc. in Software Engineering (A.I. Focus) at Azrieli College of Engineering.
+רוצה שארחיב על הפרויקטים שלו, אראה לך את האזור של הכישורים, או אשלח פרטי קשר?`
+      : `Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Builder from Netanya who has been coding since age 15 and combines three rare strengths:
 
-He pairs hands-on LangGraph agent, RAG, and Full-Stack builds (DataMap, EmotionFlow, OpenBars) with proven operational leadership from 400+ wartime reserve days in IDF Unit Hoshen-MABA and defense integration work at Comm-IT (REFAEL & Elbit).
+AI & Graduate Research: Completing an M.Sc. in Software Engineering (AI specialization) at Azrieli College following a B.Sc. (87 GPA, 100 in DevOps & Android), shipping live LangGraph agents and RAG platforms like DataMap and EmotionFlow.
+Full-Stack & Visual Craft: Builds end-to-end systems in Next.js, React 19, TypeScript, Python, and FastAPI with strong UI/UX sensibilities.
+Infrastructure & Field Leadership: 400+ active reserve days leading mission-critical encrypted networks in IDF Unit Hoshen-MABA (Cisco, Juniper, Check Point), plus defense systems work at REFAEL and Elbit.
 
-Contact: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`;
+Would you like to dive into his flagship projects, see his tech stack, or get his direct contact details?`;
   }
 
   // 21. Hobbies & Personality

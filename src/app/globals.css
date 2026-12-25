@@ -224,6 +224,89 @@ body {
   animation: hologram-ring-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* #7 — Animated Conic Border Beam (Vercel/Linear-grade crisp light runner!) */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+.conic-border-beam {
+  position: relative;
+}
+
+.conic-border-beam::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 290deg,
+    var(--accent) 325deg,
+    var(--accent-light) 348deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.72;
+  animation: border-beam-spin 5.5s linear infinite;
+}
+
+.conic-border-beam-hover::after {
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.conic-border-beam-hover:hover::after {
+  opacity: 0.85;
+}
+
+/* #8 — Sharp 190ms Glitch / RGB-Split Flash on Background World Switch */
+@keyframes world-glitch {
+  0% {
+    opacity: 0.78;
+    transform: translateX(-6px) skewX(-2deg);
+    clip-path: inset(8% 0 62% 0);
+  }
+  33% {
+    opacity: 0.88;
+    transform: translateX(7px) skewX(2deg);
+    clip-path: inset(44% 0 26% 0);
+  }
+  66% {
+    opacity: 0.65;
+    transform: translateX(-4px);
+    clip-path: inset(72% 0 6% 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.world-glitch-flash {
+  background: linear-gradient(
+    90deg,
+    rgba(239, 68, 68, 0.24),
+    rgba(var(--accent-rgb), 0.34),
+    rgba(56, 189, 248, 0.26)
+  );
+  mix-blend-mode: screen;
+  animation: world-glitch 200ms steps(3, end) forwards;
+}
+
 /* Smooth Ken Burns live motion preview on project card hover */
 @keyframes ken-burns {
   0% {
@@ -328,6 +411,8 @@ body {
   .hologram-grid,
   .hologram-laser,
   .hologram-ring,
+  .conic-border-beam::after,
+  .world-glitch-flash,
   .group:hover .project-hover-motion {
     animation: none !important;
   }

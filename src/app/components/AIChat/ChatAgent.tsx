@@ -7,95 +7,175 @@ import { useLang } from "../../context/LangContext";
 
 type Msg = { role: "user" | "assistant"; content: string; ts?: string };
 
+const LINK_REGEX = /(https?:\/\/[^\s)<>]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
+
+function renderFormattedText(raw: string): React.ReactNode {
+  const clean = raw.replace(/\*\*/g, "").replace(/\*/g, "");
+  const parts = clean.split(LINK_REGEX);
+
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith("http://") || part.startsWith("https://")) {
+      // Strip trailing punctuation from URL if present
+      const match = part.match(/^(.*?)([.,;:!?]+)?$/);
+      const url = match?.[1] || part;
+      const trail = match?.[2] || "";
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            dir="ltr"
+            className="inline-block underline decoration-emerald-400/50 underline-offset-2 text-emerald-300 hover:text-emerald-200 transition-colors break-all"
+          >
+            {url}
+          </a>
+          {trail}
+        </React.Fragment>
+      );
+    }
+    if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={`mailto:${part}`}
+          dir="ltr"
+          className="inline-block underline decoration-emerald-400/50 underline-offset-2 text-emerald-300 hover:text-emerald-200 transition-colors"
+        >
+          {part}
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export default function ChatAgent() {
   const { lang } = useLang();
+  const isHe = lang === "he";
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const scrollToBottom = () => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
     }
   };
 
-  const appendMessage = (m: Msg) => {
-    setMessages((s) => [...s, m]);
-    setTimeout(scrollToBottom, 50);
-  };
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages.length]);
 
-  const quickPrompts =
-    lang === "he"
-      ? [
-          "מה היכולות העיקריות של נתנאל בירהאוז?",
-          "ספר על ניסיונו וכישוריו של נתנאל בתחום ה-AI",
-          "איך נבנה DataMap ומה התפקיד של RAG בפרויקט?",
-        ]
-      : [
-          "What are Netanel's (Nati) core AI & software skills?",
-          "Tell me about Nati's background and experience",
-          "How was DataMap built and what role does RAG play?",
-        ];
+  const quickPrompts = isHe
+    ? [
+        "מה היכולות העיקריות של נתי?",
+        "ספר על הניסיון שלו ב-AI ו-LangGraph",
+        "איך נבנה DataMap ומה תפקיד ה-RAG?",
+        "איך ליצור קשר עם נתי?",
+      ]
+    : [
+        "What are Nati's core AI & Full-Stack skills?",
+        "Tell me about Nati's background & experience",
+        "How was DataMap built and what role does RAG play?",
+        "How can I contact Nati?",
+      ];
 
   const [placeholder, setPlaceholder] = useState("");
   useEffect(() => {
-    const phrases =
-      lang === "he"
-        ? ["שאל על הסטאק של נתי...", "איך נבנה DataMap...", "ספר על מחקר התואר השני ב-AI..."]
-        : [
-            "Ask about Nati's tech stack...",
-            "Ask how I architected DataMap...",
-            "Ask about my M.Sc. in AI...",
-          ];
+    const phrases = isHe
+      ? [
+          "שאל על הסטאק של נתי...",
+          "איך נבנה DataMap...",
+          "ספר על התואר השני ב-AI...",
+          "איך נבנה האתר הזה?",
+        ]
+      : [
+          "Ask about Nati's tech stack...",
+          "Ask how DataMap uses RAG...",
+          "Ask about his M.Sc. in A.I....",
+          "Ask how this portfolio was built...",
+        ];
     let i = 0;
     setPlaceholder(phrases[0]);
     const iv = setInterval(() => {
       i = (i + 1) % phrases.length;
       setPlaceholder(phrases[i]);
-    }, 3200);
+    }, 3400);
     return () => clearInterval(iv);
-  }, [lang]);
+  }, [isHe]);
+
+  const stopGenerating = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+  };
+
+  const clearChat = () => {
+    stopGenerating();
+    setMessages([]);
+  };
+
+  const copyMessage = async (text: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(text.replace(/\*\*/g, "").replace(/\*/g, ""));
+      setCopiedIndex(idx);
+      setTimeout(() => setCopiedIndex(null), 1600);
+    } catch {
+      // clipboard unavailable
+    }
+  };
 
   const send = async (overrideInput?: string) => {
+    if (loading) return;
     const payload = overrideInput !== undefined ? overrideInput : input;
     const trimmed = payload.trim();
     if (!trimmed) return;
+
     const userMsg: Msg = { role: "user", content: trimmed, ts: new Date().toISOString() };
     const outgoing = [...messages, userMsg];
-    appendMessage(userMsg);
+    setMessages([...outgoing, { role: "assistant", content: "", ts: new Date().toISOString() }]);
     setInput("");
     setLoading(true);
 
-    appendMessage({ role: "assistant", content: "", ts: new Date().toISOString() });
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     try {
       const res = await fetch("/api/ai-agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: outgoing }),
+        signal: controller.signal,
       });
 
       if (!res.ok) {
-        let errorMsg =
-          lang === "he"
-            ? "שירות Nati-Bot עמוס כרגע. אנא נסה שוב בעוד מספר רגעים או פנה לנתי ישירות במייל: nati4455@gmail.com"
-            : "Nati-Bot is experiencing high traffic. Please try again shortly or reach out to Nati at nati4455@gmail.com";
+        let errorMsg = isHe
+          ? "שירות Nati-Bot עמוס כרגע. אנא נסה שוב בעוד רגע או פנה לנתי ישירות: nati4455@gmail.com"
+          : "Nati-Bot is busy right now. Please try again shortly or email Nati at nati4455@gmail.com";
         try {
           const errData = await res.json();
           if (errData?.error === "rate_limited") {
-            errorMsg =
-              lang === "he"
-                ? "נשלחו יותר מדי הודעות בזמן קצר. אנא המתן מעט."
-                : "Rate limit reached. Please wait a short while before sending another message.";
+            errorMsg = isHe
+              ? "נשלחו יותר מדי הודעות בזמן קצר. אנא המתן מעט ונסה שוב."
+              : "Rate limit reached. Please wait a bit before sending another message.";
           }
         } catch {
           // ignore
         }
         setMessages((m) => {
           const copy = [...m];
-          copy[copy.length - 1] = { role: "assistant", content: errorMsg, ts: new Date().toISOString() };
+          copy[copy.length - 1] = {
+            role: "assistant",
+            content: errorMsg,
+            ts: new Date().toISOString(),
+          };
           return copy;
         });
         return;
@@ -126,7 +206,7 @@ export default function ChatAgent() {
 
         if (isSSE || chunk.includes("data:")) {
           buffer += chunk;
-          let splitIndex;
+          let splitIndex: number;
           while ((splitIndex = buffer.indexOf("\n\n")) !== -1) {
             const event = buffer.slice(0, splitIndex);
             buffer = buffer.slice(splitIndex + 2);
@@ -140,8 +220,10 @@ export default function ChatAgent() {
               }
               try {
                 const parsed = JSON.parse(data);
-                const delta = parsed.choices?.[0]?.delta;
-                const text = delta?.content || parsed.choices?.[0]?.message?.content || "";
+                const text =
+                  parsed.choices?.[0]?.delta?.content ||
+                  parsed.choices?.[0]?.message?.content ||
+                  "";
                 if (text) {
                   setMessages((m) => {
                     const copy = [...m];
@@ -155,7 +237,7 @@ export default function ChatAgent() {
                   });
                 }
               } catch {
-                // ignore parse errors for chunks
+                // ignore malformed chunk
               }
             }
             scrollToBottom();
@@ -174,17 +256,22 @@ export default function ChatAgent() {
           scrollToBottom();
         }
       }
-    } catch {
-      const friendlyErr =
-        lang === "he"
-          ? "אירעה שגיאת תקשורת זמנית. אנא נסה שוב או פנה לנתי ישירות במייל: nati4455@gmail.com"
-          : "Temporary connection issue. Please try again or reach Nati directly at nati4455@gmail.com";
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
+      const friendlyErr = isHe
+        ? "אירעה שגיאת תקשורת זמנית. אנא נסה שוב או פנה לנתי ישירות: nati4455@gmail.com"
+        : "Temporary connection issue. Please try again or reach Nati directly at nati4455@gmail.com";
       setMessages((m) => {
         const copy = [...m];
-        copy[copy.length - 1] = { role: "assistant", content: friendlyErr, ts: new Date().toISOString() };
+        copy[copy.length - 1] = {
+          role: "assistant",
+          content: friendlyErr,
+          ts: new Date().toISOString(),
+        };
         return copy;
       });
     } finally {
+      abortControllerRef.current = null;
       setLoading(false);
     }
   };
@@ -198,18 +285,16 @@ export default function ChatAgent() {
 
   return (
     <div className="w-full max-w-4xl mx-auto">
-      {/* CanvasUI Crosshair Container */}
-      <div className="relative rounded-2xl border border-white/10 bg-zinc-950/75 p-6 md:p-8 backdrop-blur-2xl shadow-2xl">
-        {/* Subtle corner crosshairs */}
+      <div className="relative rounded-2xl border border-white/12 bg-zinc-950/85 p-4 sm:p-6 md:p-8 backdrop-blur-md shadow-2xl">
         <span className="canvas-crosshair -top-[6px] -left-[6px]" />
         <span className="canvas-crosshair -top-[6px] -right-[6px]" />
         <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
         <span className="canvas-crosshair -bottom-[6px] -right-[6px]" />
 
-        {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <div className="flex items-center gap-4">
-            <div className="relative h-14 w-14 overflow-hidden rounded-2xl border border-emerald-500/40 bg-zinc-900 shadow-md">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-3.5">
+            <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-2xl border border-emerald-500/40 bg-zinc-900 shadow-md">
               <Image
                 src="/nati-avatar.webp"
                 alt="Nati-Bot"
@@ -217,43 +302,56 @@ export default function ChatAgent() {
                 height={56}
                 className="h-full w-full object-cover"
               />
-              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-zinc-950 bg-emerald-500" />
+              <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-zinc-950 bg-emerald-500" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-mono text-lg font-bold text-white tracking-tight">Nati-Bot</h3>
+                <h3 className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
+                  Nati-Bot
+                </h3>
                 <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
-                  AI Copilot
+                  {isHe ? "עוזר AI" : "AI Copilot"}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                {lang === "he"
-                  ? "העוזר החכם לשאלות על נתנאל, פרויקטים וארכיטקטורת AI."
-                  : "Interactive AI agent trained on Nati's projects, experience, and system architecture."}
+                {isHe
+                  ? "העוזר החכם לשאלות על נתי, הפרויקטים והניסיון ב-AI."
+                  : "Interactive agent trained on Nati's projects, experience, and AI architecture."}
               </p>
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 font-mono text-[11px] text-zinc-500">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-            <span>RAG Active</span>
+          <div className="flex items-center gap-2">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={clearChat}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-zinc-400 transition-colors hover:border-white/25 hover:text-white cursor-pointer"
+              >
+                {isHe ? "נקה שיחה" : "Clear"}
+              </button>
+            )}
+            <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-zinc-400">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>{isHe ? "RAG פעיל" : "RAG Active"}</span>
+            </div>
           </div>
         </div>
 
         {/* Message Thread */}
         <div
           ref={messagesContainerRef}
-          className="my-5 flex flex-col gap-3 max-h-[420px] min-h-[260px] overflow-y-auto rounded-xl border border-white/5 bg-black/40 p-4"
+          className="my-4 flex flex-col gap-3 max-h-[380px] min-h-[220px] overflow-y-auto rounded-xl border border-white/8 bg-black/45 p-3.5 sm:p-4"
         >
           {messages.length === 0 && (
-            <div className="m-auto text-center py-10">
-              <div className="font-mono text-xs uppercase tracking-widest text-zinc-500">
-                {lang === "he" ? "התחל שיחה עם Nati-Bot" : "Canvas AI Conversation Initialized"}
+            <div className="m-auto text-center py-8 px-2">
+              <div className="font-mono text-[11px] uppercase tracking-widest text-emerald-400/80">
+                {isHe ? "מוכן לשיחה" : "Ready to chat"}
               </div>
               <p className="mt-2 text-sm text-zinc-400 max-w-md mx-auto">
-                {lang === "he"
-                  ? "שאל כל שאלה לגבי פרויקטים, יכולות Machine Learning, או רקע מקצועי."
-                  : "Ask anything about Nati's M.Sc. research, LLM pipelines, RAG architecture, or networking."}
+                {isHe
+                  ? "בחר אחת מהשאלות המהירות למטה או כתוב כל שאלה על הפרויקטים, הסטאק, התואר השני או הניסיון של נתי."
+                  : "Pick a quick prompt below or ask anything about Nati's projects, LLM pipelines, M.Sc. studies, or experience."}
               </p>
             </div>
           )}
@@ -261,51 +359,77 @@ export default function ChatAgent() {
           {messages.map((m, i) => (
             <motion.div
               key={i}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-              className={`max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed ${
+              transition={{ duration: 0.18 }}
+              className={`group max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "ml-auto border border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
-                  : "mr-auto border border-white/10 bg-zinc-900/90 text-zinc-200"
+                  ? "ms-auto border border-emerald-500/35 bg-emerald-500/12 text-emerald-50"
+                  : "me-auto border border-white/10 bg-zinc-900/95 text-zinc-200"
               }`}
             >
-              <div className="whitespace-pre-wrap font-sans">
-                {m.content ? m.content.replace(/\*\*/g, '').replace(/\*/g, '') :
-                  (m.role === "assistant" && loading ? (
-                    <div className="flex items-center gap-2 py-1">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce" />
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.15s]" />
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.3s]" />
-                    </div>
-                  ) : null)}
+              <div className="whitespace-pre-wrap font-sans break-words">
+                {m.content ? (
+                  renderFormattedText(m.content)
+                ) : m.role === "assistant" && loading ? (
+                  <div className="flex items-center gap-1.5 py-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.15s]" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.3s]" />
+                  </div>
+                ) : null}
               </div>
-              {m.ts && (
-                <div className="mt-2 text-right font-mono text-[9px] text-zinc-500">
-                  {new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+
+              {m.content && (
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  {m.role === "assistant" ? (
+                    <button
+                      type="button"
+                      onClick={() => copyMessage(m.content, i)}
+                      className="font-mono text-[10px] text-zinc-500 hover:text-emerald-300 transition-colors cursor-pointer"
+                    >
+                      {copiedIndex === i
+                        ? isHe
+                          ? "✓ הועתק"
+                          : "✓ Copied"
+                        : isHe
+                        ? "העתק"
+                        : "Copy"}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  {m.ts && (
+                    <span className="font-mono text-[9px] text-zinc-500">
+                      {new Date(m.ts).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  )}
                 </div>
               )}
             </motion.div>
           ))}
         </div>
 
-        {/* Input & Quick Prompts */}
+        {/* Quick Prompts + Input */}
         <div className="space-y-3">
-          {/* Quick Prompts */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {quickPrompts.map((p) => (
               <button
                 key={p}
+                type="button"
+                disabled={loading}
                 onClick={() => send(p)}
-                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-zinc-300 transition-all hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
+                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-300 transition-all hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-200 disabled:opacity-50 cursor-pointer"
               >
                 {p}
               </button>
             ))}
           </div>
 
-          {/* Textarea Input */}
-          <div className="relative rounded-xl border border-white/10 bg-black/60 p-1 transition-all focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/30">
+          <div className="relative rounded-xl border border-white/12 bg-black/65 p-1.5 transition-all focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/30">
             <textarea
               ref={textareaRef}
               rows={2}
@@ -313,27 +437,58 @@ export default function ChatAgent() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
-              className="w-full resize-none bg-transparent p-2.5 font-sans text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+              className="w-full resize-none bg-transparent p-2 font-sans text-sm text-zinc-100 placeholder-zinc-500 outline-none"
             />
-            <div className="flex items-center justify-between px-2 pb-1.5">
-              <span className="font-mono text-[10px] text-zinc-500">
-                Press <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">Enter ↵</kbd> to send
+            <div className="flex items-center justify-between px-2 pb-1">
+              <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">
+                {isHe ? (
+                  <>
+                    לחץ <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">Enter ↵</kbd> לשליחה
+                  </>
+                ) : (
+                  <>
+                    Press <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">Enter ↵</kbd> to send
+                  </>
+                )}
               </span>
-              <button
-                onClick={() => send()}
-                disabled={loading || !input.trim()}
-                className={`flex h-8 items-center gap-1.5 rounded-lg px-3 font-mono text-xs font-semibold transition-all ${
-                  input.trim() && !loading
-                    ? "bg-emerald-500 text-black shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 active:scale-95"
-                    : "cursor-not-allowed bg-white/5 text-zinc-500"
-                }`}
-              >
-                <span>Send</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m5 12 7-7 7 7"/>
-                  <path d="M12 19V5"/>
-                </svg>
-              </button>
+
+              {loading ? (
+                <button
+                  type="button"
+                  onClick={stopGenerating}
+                  className="ms-auto flex h-8 items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-3 font-mono text-xs font-semibold text-red-200 transition-all hover:bg-red-500/25 cursor-pointer"
+                >
+                  <span>■</span>
+                  <span>{isHe ? "עצור" : "Stop"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => send()}
+                  disabled={!input.trim()}
+                  className={`ms-auto flex h-8 items-center gap-1.5 rounded-lg px-3.5 font-mono text-xs font-semibold transition-all ${
+                    input.trim()
+                      ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 active:scale-95 cursor-pointer"
+                      : "cursor-not-allowed bg-white/5 text-zinc-500"
+                  }`}
+                >
+                  <span>{isHe ? "שלח" : "Send"}</span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m5 12 7-7 7 7" />
+                    <path d="M12 19V5" />
+                  </svg>
+                </button>
+              )}
             </div>
           </div>
         </div>

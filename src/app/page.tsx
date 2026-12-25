@@ -1,120 +1,130 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import Reveal from "./components/Reveal";
 import SkillSpotlight from "./components/SkillSpotlight";
-import PerformanceMetrics from "./components/PerformanceMetrics";
-import ThreeBackground from "./components/ThreeBackground";
-import LowPolyCanvas, { CanvasAIMode, CanvasDensity, CanvasEffects, CanvasTelemetry } from "./components/LowPolyCanvas";
+import LowPolyCanvas, {
+  CanvasAIMode,
+  CanvasDensity,
+  CanvasEffects,
+  CanvasPalette,
+} from "./components/LowPolyCanvas";
 import CanvasAIDock from "./components/CanvasAIDock";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
-/* ---------------------------------------------------
-   Static data
---------------------------------------------------- */
 const PROJECTS = [
   {
     key: 0,
     index: "01",
-    title: "DataMap",
     image: "/datamap.png",
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
     tags: ["Python", "TensorFlow", "LangGraph", "RAG", "Vercel", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
-    accent: "from-emerald-500 to-teal-500",
-    glowColor: "rgba(160, 185, 129, 0.25)",
   },
   {
     key: 1,
     index: "02",
-    title: "EmotionFlow",
     image: "/emotionflow.png",
     link: "https://emotion-flow-llm-six.vercel.app/",
     git: "https://github.com/natiBirhauz/EmotionFlow-LLM",
     tags: ["Python", "JavaScript", "LangGraph", "LLMs", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
-    accent: "from-purple-500 to-pink-500",
-    glowColor: "rgba(168, 85, 247, 0.25)",
   },
   {
     key: 2,
     index: "03",
-    title: "תמצא לי",
     image: "/tmtza.png",
     link: "https://isr-aeli.vercel.app/",
     git: null,
     tags: ["Python", "PyTorch", "AI Search", "LangGraph", "Vercel"],
     download: null,
     hideViewProject: false,
-    accent: "from-cyan-500 to-blue-500",
-    glowColor: "rgba(6, 182, 212, 0.25)",
   },
   {
     key: 3,
     index: "04",
-    title: "BallStrike",
     image: "/ballstrike.png",
-    link: "https://github.com/natiBirhauz/BallStrike",
+    link: "https://natibirhauz.itch.io/ball-strike",
     git: "https://github.com/natiBirhauz/BallStrike",
-    tags: ["C#", "Unity 3D", "Physics Engine", "Game Dev", "M.Sc. Project"],
+    tags: ["C#", "Unity 3D", "Physics Engine", "Game Developer", "M.Sc. Project"],
     download: "https://natibirhauz.itch.io/ball-strike",
     hideViewProject: true,
-    accent: "from-amber-500 to-red-500",
-    glowColor: "rgba(245, 158, 11, 0.25)",
   },
   {
     key: 4,
     index: "05",
-    title: "OpenBars",
     image: "/openbars.png",
     link: "https://open-tawny-mu.vercel.app",
     git: "https://github.com/natiBirhauz/Open",
     tags: ["JavaScript", "HTML", "CSS", "Git", "Vercel", "Programmer"],
     download: null,
     hideViewProject: false,
-    accent: "from-violet-500 to-cyan-500",
-    glowColor: "rgba(139, 92, 246, 0.25)",
   },
 ] as const;
 
+const DEFAULT_EFFECTS: CanvasEffects = {
+  glow: false,
+  motionSmear: false,
+  pulse: false,
+  pixelate: false,
+};
+
 const normalize = (s: string) => s.toLowerCase().trim();
 
-/* ---------------------------------------------------
-   Component
---------------------------------------------------- */
 export default function Home() {
   const { t } = useLang();
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
+  const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
   const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>("medium");
-  const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>({
-    motionSmear: false,
-    glow: false,
-    pixelate: false,
-    glitch: false,
-    pulse: false,
-  });
+  const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>(DEFAULT_EFFECTS);
   const [wireframeMode, setWireframeMode] = useState(false);
+  const [show3DRain, setShow3DRain] = useState(true);
+  const [canvasPaused, setCanvasPaused] = useState(false);
+  const [autoEcoNotice, setAutoEcoNotice] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-  const [canvasTelemetry, setCanvasTelemetry] = useState<CanvasTelemetry | null>(null);
+
+  // Smart hardware & motion detection on mount
+  useEffect(() => {
+    window.scrollTo(0, 0);
+
+    const isMobile = window.innerWidth < 768;
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      setCanvasDensity("low");
+      setShow3DRain(false);
+      setCanvasPaused(true);
+    } else if (isMobile || cores <= 4) {
+      setCanvasDensity("low");
+    }
+  }, []);
+
+  const handleAutoEcoTrigger = useCallback(() => {
+    setCanvasDensity("low");
+    setShow3DRain(false);
+    setAutoEcoNotice(true);
+  }, []);
 
   const handleCanvasReset = () => {
+    const isLowSpec =
+      typeof window !== "undefined" &&
+      (window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4);
     setCanvasMode("core");
+    setCanvasPalette("emerald");
+    setCanvasDensity(isLowSpec ? "low" : "medium");
+    setCanvasEffects(DEFAULT_EFFECTS);
     setWireframeMode(false);
-    setCanvasDensity("medium");
-    setCanvasEffects({
-      motionSmear: false,
-      glow: false,
-      pixelate: false,
-      glitch: false,
-      pulse: false,
-    });
+    setShow3DRain(!isLowSpec);
+    setCanvasPaused(false);
+    setAutoEcoNotice(false);
     setResetSignal((s) => s + 1);
   };
 
@@ -128,15 +138,14 @@ export default function Home() {
     languages: t.skills.languages,
   };
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   const handleBadgeClick = (item: string) => {
     const next = activeFilter === item ? null : item;
     setActiveFilter(next);
     if (next) {
-      setTimeout(() => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" }), 100);
+      setTimeout(
+        () => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" }),
+        100
+      );
     }
   };
 
@@ -145,53 +154,60 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* 2D Low-Poly Interactive Canvas Engine */}
+      {/* Unified High-Performance Low-Poly + 3D Wireframe Rain Engine */}
       <LowPolyCanvas
         mode={canvasMode}
+        palette={canvasPalette}
         density={canvasDensity}
         effects={canvasEffects}
         wireframeOnly={wireframeMode}
+        show3DRain={show3DRain}
+        paused={canvasPaused}
         resetSignal={resetSignal}
-        onTelemetryUpdate={setCanvasTelemetry}
+        onAutoEcoTrigger={handleAutoEcoTrigger}
       />
 
-      {/* 3D Ambient Wireframe Particle Rain (Layered with 2D low-poly) */}
-      <ThreeBackground />
-
-      {/* Floating Canvas AI Studio Control Dock */}
+      {/* Simplified Canvas Studio Dock */}
       <CanvasAIDock
         activeMode={canvasMode}
         onModeChange={setCanvasMode}
+        palette={canvasPalette}
+        onPaletteChange={setCanvasPalette}
         density={canvasDensity}
-        onDensityChange={setCanvasDensity}
+        onDensityChange={(d) => {
+          setCanvasDensity(d);
+          setAutoEcoNotice(false);
+        }}
         effects={canvasEffects}
         onToggleEffect={handleToggleEffect}
         wireframeMode={wireframeMode}
         onToggleWireframe={() => setWireframeMode((prev) => !prev)}
+        show3DRain={show3DRain}
+        onToggle3DRain={() => setShow3DRain((prev) => !prev)}
+        paused={canvasPaused}
+        onTogglePaused={() => setCanvasPaused((prev) => !prev)}
         onReset={handleCanvasReset}
-        telemetry={canvasTelemetry}
+        autoEcoNotice={autoEcoNotice}
       />
 
-      {/* CanvasUI Frame Layout with Guide Rails */}
+      {/* CanvasUI Frame Layout */}
       <div className="relative mx-auto w-full max-w-6xl">
-        {/* Vertical Guide Rails */}
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 left-0 hidden md:block" />
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 right-0 hidden md:block" />
 
-        {/* ---------------------------------------------------- HERO & ABOUT ---------------------------------------------------- */}
+        {/* HERO & ABOUT */}
         <section
           id="about"
-          className="relative z-10 flex min-h-screen flex-col items-center justify-center px-5 pt-28 pb-16 text-center sm:px-8 sm:pt-36"
+          className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 pt-24 pb-16 text-center sm:px-8 sm:pt-32"
         >
-          {/* Avatar with Low-Poly Facet Halo */}
-          <Reveal direction="down" delay={100}>
-            <div className="relative group mb-8">
-              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-subtle" />
-              <div className="relative h-44 w-44 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/80 shadow-2xl overflow-hidden backdrop-blur-xl">
+          <Reveal direction="down" delay={75}>
+            <div className="relative group mb-7">
+              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 opacity-70 blur-md group-hover:opacity-95 transition duration-500 animate-pulse-subtle" />
+              <div className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden">
                 <motion.div
-                  whileHover={{ scale: 1.08 }}
+                  whileHover={{ scale: 1.07 }}
                   transition={{ type: "spring", stiffness: 300, damping: 18 }}
-                  className="w-full h-full flex items-center justify-center cursor-pointer"
+                  className="w-full h-full flex items-center justify-center"
                 >
                   <Image
                     src="/Picture.png"
@@ -206,23 +222,20 @@ export default function Home() {
             </div>
           </Reveal>
 
-          {/* Headline */}
-          <Reveal direction="up" delay={200}>
-            <h1 className="text-[clamp(2.5rem,6vw,4.75rem)] font-extrabold tracking-tighter leading-[1.05] text-white">
+          <Reveal direction="up" delay={150}>
+            <h1 className="text-[clamp(2.3rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.06] text-white">
               {t.hero.title}
             </h1>
           </Reveal>
 
-          {/* Subtitle */}
-          <Reveal direction="up" delay={300}>
-            <p className="mt-4 font-mono text-base sm:text-lg text-emerald-400 tracking-tight">
+          <Reveal direction="up" delay={200}>
+            <p className="mt-3.5 font-mono text-sm sm:text-lg text-emerald-400 tracking-tight">
               {t.hero.subtitle}
             </p>
           </Reveal>
 
-          {/* Action Buttons */}
-          <Reveal direction="up" delay={400}>
-            <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
+          <Reveal direction="up" delay={300}>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <a
                 href="#projects"
                 className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold tracking-tight text-black transition-all duration-200 hover:bg-zinc-200 active:scale-95 shadow-lg shadow-white/10"
@@ -238,7 +251,7 @@ export default function Home() {
                   strokeWidth="2.25"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180"
                 >
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" />
@@ -247,7 +260,7 @@ export default function Home() {
 
               <a
                 href="#ai-agent"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/60 px-6 text-sm font-medium text-zinc-200 backdrop-blur-lg transition-all duration-200 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 active:scale-95"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/75 px-6 text-sm font-medium text-zinc-100 backdrop-blur-md transition-all duration-200 hover:border-emerald-500/45 hover:bg-emerald-500/12 hover:text-emerald-300 active:scale-95"
               >
                 <span>NATI-BOT</span>
                 <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -255,25 +268,25 @@ export default function Home() {
             </div>
           </Reveal>
 
-          {/* Bio Glass Card — Centered */}
-          <Reveal direction="up" delay={450} className="w-full max-w-3xl mt-14">
-            <div className="relative rounded-2xl border border-white/10 bg-zinc-950/70 p-8 sm:p-10 backdrop-blur-2xl text-center shadow-2xl">
+          {/* Bio Card */}
+          <Reveal direction="up" delay={400} className="w-full max-w-3xl mt-12">
+            <div className="relative rounded-2xl border border-white/12 bg-zinc-950/82 p-6 sm:p-10 backdrop-blur-md text-center shadow-2xl">
               <span className="canvas-crosshair -top-[6px] -left-[6px]" />
               <span className="canvas-crosshair -top-[6px] -right-[6px]" />
               <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
               <span className="canvas-crosshair -bottom-[6px] -right-[6px]" />
 
-              <div className="font-mono text-xs tracking-widest text-zinc-500 uppercase mb-3 text-center">
+              <div className="font-mono text-xs tracking-widest text-emerald-400/90 uppercase mb-2.5">
                 {t.bio.greeting}
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug text-center">
+              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
                 {t.bio.line1}
               </h2>
 
               <div className="my-4 h-px w-3/4 mx-auto bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent" />
 
-              <div className="space-y-3 text-sm sm:text-base text-zinc-300 leading-relaxed font-normal text-center max-w-2xl mx-auto">
+              <div className="space-y-2.5 text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl mx-auto">
                 <p>
                   {t.bio.line2a}{" "}
                   <span className="font-semibold text-emerald-400">{t.bio.line2b}</span>{" "}
@@ -291,58 +304,60 @@ export default function Home() {
           </Reveal>
         </section>
 
-        {/* ---------------------------------------------------- AI AGENT CHAT ---------------------------------------------------- */}
-        <section id="ai-agent" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8">
+        {/* AI AGENT CHAT */}
+        <section id="ai-agent" className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8">
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
           <div className="mb-10 text-center">
             <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
-              Neural Assistant • RAG Interface
+              {t.aiSection.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
-              NATI-BOT
+              {t.aiSection.title}
             </h2>
             <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-lg mx-auto">
-              Inspect technical achievements, experience, and system architecture through an interactive streaming AI agent.
+              {t.aiSection.subtitle}
             </p>
           </div>
 
           <ChatAgent />
         </section>
 
-        {/* ---------------------------------------------------- SKILLS SPOTLIGHT ---------------------------------------------------- */}
+        {/* SKILLS SPOTLIGHT */}
         <SkillSpotlight
           onBadgeClick={handleBadgeClick}
           activeFilter={activeFilter}
           skillLabels={skillLabels}
         />
 
-        {/* ---------------------------------------------------- PROJECTS (CanvasUI Component Gallery) ---------------------------------------------------- */}
-        <section id="projects" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8">
+        {/* PROJECTS */}
+        <section id="projects" className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8">
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-12">
             <div>
               <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
-                Engineered Solutions • Production Ready
+                {t.projects.eyebrow}
               </p>
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
                 {t.projects.heading}
               </h2>
             </div>
+
             {activeFilter && (
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-zinc-400">Filtering:</span>
+                <span className="font-mono text-xs text-zinc-400">{t.projects.filtering}</span>
                 <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs text-emerald-300">
                   {activeFilter}
                 </span>
                 <button
+                  type="button"
                   onClick={() => setActiveFilter(null)}
-                  className="text-xs text-zinc-500 hover:text-white underline underline-offset-2"
+                  className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
                 >
-                  Clear
+                  {t.projects.clear}
                 </button>
               </div>
             )}
@@ -356,38 +371,35 @@ export default function Home() {
               return (
                 <Reveal key={project.key} direction="up" delay={delays[idx % 4]}>
                   <motion.div
-                    whileHover={{ y: -5 }}
+                    whileHover={{ y: -4 }}
                     transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-2xl transition-all duration-300 h-full ${
+                    className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full ${
                       highlighted
-                        ? "border-white/15 bg-zinc-950/75 hover:border-emerald-500/50 hover:bg-zinc-950/90"
-                        : "border-white/5 bg-zinc-950/40 opacity-50"
+                        ? "border-white/14 bg-zinc-950/85 hover:border-emerald-500/50 hover:bg-zinc-950/92"
+                        : "border-white/5 bg-zinc-950/45 opacity-45"
                     }`}
                     style={{
                       boxShadow: highlighted
-                        ? `0 20px 45px -10px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08)`
+                        ? "0 20px 45px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08)"
                         : "none",
                     }}
                   >
-                    {/* Corner accents */}
                     <span className="canvas-crosshair -top-[6px] -left-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
                     <span className="canvas-crosshair -top-[6px] -right-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
 
                     <div>
-                      {/* Top Bar: Index & Status */}
                       <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
                         <span className="font-mono text-xs font-semibold text-emerald-400">
-                          {project.index} // REGISTRY
+                          {project.index} {"//"} PROJECT
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                           <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                            Verified
+                            {t.projects.verified}
                           </span>
                         </div>
                       </div>
 
-                      {/* Image Preview */}
                       <a
                         href={project.link}
                         target="_blank"
@@ -399,37 +411,37 @@ export default function Home() {
                             src={project.image}
                             alt={t.projectList[project.key].title}
                             fill
+                            sizes="(max-width: 768px) 100vw, 50vw"
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-30 transition-opacity" />
                         </div>
                       </a>
 
-                      {/* Title & Description */}
                       <div className="mt-4">
-                        <h3 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                          <span>{t.projectList[project.key].title}</span>
+                        <h3 className="text-xl font-bold tracking-tight text-white">
+                          {t.projectList[project.key].title}
                         </h3>
-                        <p className="mt-2 text-sm text-zinc-400 leading-relaxed font-normal">
+                        <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
                           {t.projectList[project.key].description}
                         </p>
                       </div>
                     </div>
 
-                    {/* Footer: Tags & Links */}
                     <div className="mt-6 pt-4 border-t border-white/10 flex flex-col gap-4">
-                      {/* Tech Tag Pills */}
                       <div className="flex flex-wrap gap-1.5">
                         {project.tags.map((tag) => {
-                          const active = activeFilter !== null && normalize(tag) === normalize(activeFilter);
+                          const active =
+                            activeFilter !== null && normalize(tag) === normalize(activeFilter);
                           return (
                             <button
                               key={tag}
+                              type="button"
                               onClick={() => handleBadgeClick(tag)}
-                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition-all ${
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition-all cursor-pointer ${
                                 active
                                   ? "border border-emerald-400 bg-emerald-500 text-black font-semibold"
-                                  : "border border-white/10 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                                  : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                               }`}
                             >
                               {tag}
@@ -438,8 +450,7 @@ export default function Home() {
                         })}
                       </div>
 
-                      {/* Action CTA Buttons */}
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         {!project.hideViewProject && (
                           <a
                             href={project.link}
@@ -448,7 +459,18 @@ export default function Home() {
                             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-black transition-all hover:bg-zinc-200 active:scale-95"
                           >
                             <span>{t.projects.viewProject}</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="rtl:rotate-180"
+                            >
                               <path d="M5 12h14" />
                               <path d="m12 5 7 7-7 7" />
                             </svg>
@@ -459,12 +481,16 @@ export default function Home() {
                             href={project.git}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-300 transition-all hover:border-white/25 hover:bg-white/[0.08] hover:text-white active:scale-95"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-300 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white active:scale-95"
                           >
-                            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3 w-3 fill-current">
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 16 16"
+                              className="h-3 w-3 fill-current"
+                            >
                               <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
                             </svg>
-                            <span>Code</span>
+                            <span>{t.projects.code}</span>
                           </a>
                         )}
                         {project.download && (
@@ -475,7 +501,17 @@ export default function Home() {
                             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 transition-all hover:bg-amber-500/20 active:scale-95"
                           >
                             <span>{t.projects.play}</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
                               <polygon points="5 3 19 12 5 21 5 3" />
                             </svg>
                           </a>
@@ -489,27 +525,30 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ---------------------------------------------------- CONTACT ---------------------------------------------------- */}
-        <section id="contact" className="relative z-10 canvas-section-divider py-24 px-5 sm:px-8 text-center">
+        {/* CONTACT */}
+        <section
+          id="contact"
+          className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8 text-center"
+        >
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
           <Reveal direction="up">
             <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
-              Communication & Collaboration
+              {t.contact.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
               {t.contact.heading}
             </h2>
           </Reveal>
 
-          <Reveal direction="up" delay={200}>
+          <Reveal direction="up" delay={150}>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
               {[
                 {
                   href: "https://github.com/natibirhauz",
                   label: t.nav.github,
-                  sub: "@natibirhauz",
+                  sub: "@natiBirhauz",
                   icon: (
                     <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 fill-current">
                       <path d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8.01 8.01 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
@@ -521,7 +560,17 @@ export default function Home() {
                   label: t.nav.linkedin,
                   sub: "Netanel Birhauz",
                   icon: (
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
                       <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
                       <rect width="4" height="12" x="2" y="9" />
                       <circle cx="4" cy="4" r="2" />
@@ -533,7 +582,17 @@ export default function Home() {
                   label: t.contact.email,
                   sub: "nati4455@gmail.com",
                   icon: (
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
                       <rect width="20" height="16" x="2" y="4" rx="2" />
                       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                     </svg>
@@ -545,17 +604,19 @@ export default function Home() {
                   href={href}
                   target={href.startsWith("mailto") ? undefined : "_blank"}
                   rel={href.startsWith("mailto") ? undefined : "noopener noreferrer"}
-                  whileHover={{ y: -4, scale: 1.02 }}
+                  whileHover={{ y: -3, scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-zinc-950/70 px-5 py-3.5 backdrop-blur-xl transition-all hover:border-emerald-500/40 hover:bg-emerald-500/10 text-left"
+                  className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 backdrop-blur-md transition-all hover:border-emerald-500/45 hover:bg-emerald-500/10 text-start w-full sm:w-auto min-w-[230px]"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
                     {icon}
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-white">{label}</div>
-                    <div className="font-mono text-xs text-zinc-400">{sub}</div>
+                    <div dir="ltr" className="font-mono text-xs text-zinc-400">
+                      {sub}
+                    </div>
                   </div>
                 </motion.a>
               ))}
@@ -563,8 +624,19 @@ export default function Home() {
           </Reveal>
         </section>
 
-        {/* Performance Metrics Badge on Bottom Left */}
-        <PerformanceMetrics />
+        {/* MINIMAL FOOTER */}
+        <footer className="relative z-10 canvas-section-divider py-8 px-4 sm:px-8 pb-20 sm:pb-10">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500 font-mono">
+            <span>© {new Date().getFullYear()} Netanel Birhauz · {t.footer.builtWith}</span>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="rounded-full border border-white/10 bg-zinc-950/70 px-3.5 py-1.5 text-zinc-300 hover:border-emerald-500/40 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              ↑ {t.footer.backToTop}
+            </button>
+          </div>
+        </footer>
       </div>
     </div>
   );

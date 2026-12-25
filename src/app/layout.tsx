@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Heebo } from "next/font/google";
 import "./globals.css";
 import Navbar from "./components/Navbar";
-import { ThemeProvider } from "./context/ThemeContext";
 import { LangProvider } from "./context/LangContext";
 
 const geistSans = Geist({
@@ -22,8 +21,9 @@ const heebo = Heebo({
 });
 
 export const metadata: Metadata = {
-  title: "Netanel (Nati) Birhauz | AI Engineer & Software Specialist",
-  description: "Interactive Canvas & 2D Low-Poly Portfolio of Netanel (Nati) Birhauz. Showcasing AI agent architectures, RAG frameworks, and software engineering.",
+  title: "Netanel (Nati) Birhauz | AI Engineer & Full-Stack Builder",
+  description:
+    "Interactive Low-Poly AI Portfolio of Netanel (Nati) Birhauz — featuring autonomous AI agents, RAG pipelines, full-stack systems, and NATI-BOT.",
 };
 
 export default function RootLayout({
@@ -43,14 +43,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${heebo.variable} font-sans bg-background text-foreground antialiased min-h-screen selection:bg-emerald-500/20 selection:text-emerald-300`}
       >
-        <ThemeProvider>
-          <LangProvider>
-            <Navbar />
-            <main className="w-full relative min-h-screen">
-              {children}
-            </main>
-          </LangProvider>
-        </ThemeProvider>
+        <LangProvider>
+          <Navbar />
+          <main className="w-full relative min-h-screen">{children}</main>
+        </LangProvider>
       </body>
     </html>
   );

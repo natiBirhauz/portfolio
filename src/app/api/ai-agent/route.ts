@@ -1,29 +1,71 @@
-import { AGENT_DOCS, AgentDoc } from './docs';
-import SYSTEM_PROMPT from './systemPrompt';
+import { AGENT_DOCS, AgentDoc } from "./docs";
+import SYSTEM_PROMPT from "./systemPrompt";
 
-// In-memory rate limiter per IP
 const RATE_LIMIT_MAP: Map<string, number[]> = new Map();
-const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || '25', 10);
-const WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(60 * 60 * 1000), 10); // 1 hour
+const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || "25", 10);
+const WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(60 * 60 * 1000), 10);
+const MAX_HISTORY_MESSAGES = 12;
+const MAX_CHAR_PER_MESSAGE = 1200;
 
-type Message = { role: 'user' | 'assistant' | 'system'; content: string };
+type Message = { role: "user" | "assistant" | "system"; content: string };
+
+const STOPWORDS = new Set([
+  "the", "and", "for", "are", "what", "who", "how", "is", "in", "of", "to", "with", "about",
+  "tell", "me", "can", "you", "does", "his", "him", "your", "this", "that", "from", "have",
+  "את", "של", "על", "מה", "מי", "איך", "האם", "לי", "לו", "זה", "זאת", "עם", "גם", "או", "אני", "הוא",
+]);
+
+const SYNONYM_MAP: Record<string, string[]> = {
+  stack: ["skills", "tech", "languages", "סטאק"],
+  cv: ["resume", "background", "summary", "קורות"],
+  resume: ["cv", "background", "summary"],
+  army: ["military", "idf", "hoshen", "צבא"],
+  idf: ["military", "hoshen", "maba"],
+  site: ["portfolio", "website", "canvas", "אתר"],
+  website: ["portfolio", "canvas"],
+  hire: ["contact", "summary", "email", "גיוס"],
+  job: ["contact", "hire", "work"],
+  game: ["ballstrike", "unity", "משחק"],
+  סטאק: ["כישורים", "טכנולוגיות", "skills"],
+  עבודות: ["פרויקט", "datamap", "emotionflow", "openbars"],
+  צבא: ["מילואים", "חושן", "military"],
+  תואר: ["השכלה", "עזריאלי", "education"],
+  אתר: ["פורטפוליו", "פוליגונים", "portfolio"],
+};
+
+function tokenizeQuery(query: string): string[] {
+  const normalized = query.toLowerCase().replace(/[^\w\s\u0590-\u05FF-]/g, " ");
+  const rawTerms = normalized
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
+
+  const expanded = new Set<string>();
+  for (const term of rawTerms) {
+    expanded.add(term);
+
+    // Strip common Hebrew single-letter prefixes (ה, ב, ל, מ, ו, ש, כ)
+    if (/^[\u0590-\u05FF]{4,}$/.test(term) && /^[הבלמושכ]/.test(term)) {
+      expanded.add(term.slice(1));
+    }
+
+    const syns = SYNONYM_MAP[term];
+    if (syns) syns.forEach((s) => expanded.add(s));
+  }
+  return Array.from(expanded);
+}
 
 function retrieveRelevant(query: string): AgentDoc[] {
-  const normalized = query.toLowerCase().replace(/[^\w\s\u0590-\u05FF]/g, ' ');
-  const terms = normalized
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && !['the', 'and', 'for', 'are', 'what', 'who', 'how', 'is', 'in', 'of', 'to', 'with', 'about', 'tell', 'me', 'את', 'של', 'על', 'מה', 'מי', 'איך', 'האם'].includes(w));
-
-  if (terms.length === 0) {
-    return AGENT_DOCS.slice(0, 3);
-  }
+  const terms = tokenizeQuery(query);
+  if (terms.length === 0) return AGENT_DOCS.slice(0, 3);
 
   const scored = AGENT_DOCS.map((doc) => {
     let score = 0;
     const docTitle = doc.title.toLowerCase();
     const docEn = doc.textEn.toLowerCase();
     const docHe = doc.textHe.toLowerCase();
+
     for (const term of terms) {
+      if (doc.keywords.some((k) => k === term || k.includes(term) || term.includes(k))) score += 5;
       if (docTitle.includes(term)) score += 4;
       if (docHe.includes(term)) score += 2;
       if (docEn.includes(term)) score += 1;
@@ -36,476 +78,336 @@ function retrieveRelevant(query: string): AgentDoc[] {
   return hits.length > 0 ? hits : AGENT_DOCS.slice(0, 3);
 }
 
-function generateLocalAnswer(query: string, retrievedDocs: AgentDoc[]): string {
+function isFollowUpQuery(q: string): boolean {
+  return (
+    q.length <= 32 &&
+    /(עוד|תרחיב|פרט|קישור|לינק|דמו|תסביר יותר|tell me more|more details|elaborate|link|demo|github|url)/.test(q)
+  );
+}
+
+function inferContextTopic(messages: Message[]): string {
+  const prior = messages.slice(0, -1).slice(-3);
+  return prior.map((m) => m.content).join(" ");
+}
+
+function generateLocalAnswer(
+  query: string,
+  history: Message[],
+  retrievedDocs: AgentDoc[]
+): string {
   const q = query.toLowerCase().trim();
   const isHebrew = /[\u0590-\u05FF]/.test(query);
 
-  // 1. Identity & Name queries
+  // Resolve short follow-ups ("tell me more" / "קישור?") using recent conversation context
+  const effectiveQuery = isFollowUpQuery(q) ? `${inferContextTopic(history)} ${q}` : q;
+  const eq = effectiveQuery.toLowerCase();
+
+  // 1. Identity & Name
   if (
-    q.includes('who are you') ||
-    q.includes('what is your name') ||
-    q.includes('your name') ||
-    q.includes('what are you') ||
-    q.includes('who is nati-bot') ||
-    q.includes('מי אתה') ||
-    q.includes('מה השם שלך') ||
-    q.includes('איך קוראים לך') ||
-    q.includes('מי זה nati-bot') ||
-    q.includes('מי זה נתי-בוט')
+    /who are you|what is your name|your name|what are you|who is nati-bot|מי אתה|מה השם שלך|איך קוראים לך|מי זה nati-bot|מי זה נתי-בוט/.test(
+      q
+    )
   ) {
-    if (isHebrew) {
-      return `היי! אני Nati-Bot, העוזר האישי של נתנאל (נתי) בירהאוז. נבניתי כדי לייצג את נתי ולספר לך בצורה חמה ומדויקת על הניסיון שלו כמהנדס בינה מלאכותית ומפתח Full-Stack, על פרויקטים כמו DataMap ו-EmotionFlow, השירות הפיקודי שלו ביחידת חושן, ולימודי התואר השני. במה תרצה שנתמקד?`;
-    }
-    return `Hello! I am Nati-Bot, Netanel (Nati) Birhauz's personal AI assistant. I am here to share insights into Nati's technical expertise across AI and Full-Stack development, key projects like DataMap and EmotionFlow, his M.Sc. research, and his operational leadership background. What would you like to explore?`;
+    return isHebrew
+      ? `היי! אני Nati-Bot, העוזר האישי של נתנאל (נתי) בירהאוז. אני כאן כדי לספר לך בצורה מדויקת ונוחה על הניסיון שלו כמהנדס AI ומפתח Full-Stack, על הפרויקטים שלו (כמו DataMap, EmotionFlow ו-OpenBars), על השירות הפיקודי שלו ביחידת חושן, ועל לימודי התואר השני. במה נתחיל?`
+      : `Hey! I'm Nati-Bot, Netanel (Nati) Birhauz's personal AI assistant. I can walk you through his AI & Full-Stack stack, projects like DataMap, EmotionFlow, and OpenBars, his M.Sc. research, or his operational leadership in IDF Unit Hoshen. What would you like to explore?`;
   }
 
   // 2. Greetings
   if (
-    q === 'hi' ||
-    q === 'hello' ||
-    q === 'hey' ||
-    q === 'שלום' ||
-    q === 'היי' ||
-    q.startsWith('hi ') ||
-    q.startsWith('hello ') ||
-    q.startsWith('hey ') ||
-    q.includes('good morning') ||
-    q.includes('בוקר טוב') ||
-    q.includes('ערב טוב') ||
-    q.includes('מה נשמע') ||
-    q.includes('מה קורה')
+    /^(hi|hello|hey|שלום|היי|אהלן)(\s|!|\?|$)/.test(q) ||
+    /good morning|בוקר טוב|ערב טוב|מה נשמע|מה קורה/.test(q)
   ) {
-    if (isHebrew) {
-      return `היי, שמח שהגעת! אני Nati-Bot. תוכל לשאול אותי כל שאלה על נתי: הניסיון שלו בבינה מלאכותית ומודלי שפה, איך הוא פיתח את הפרויקטים שלו, הרקע שלו ברשתות וביטחון, או איך ליצור איתו קשר ישיר. במה אוכל לעזור לך היום?`;
-    }
-    return `Hello and welcome! I am Nati-Bot. Feel free to ask me anything about Nati's technical background, his AI and Full-Stack projects like DataMap, his M.Sc. research, or how to get in touch with him directly. How can I help you today?`;
+    return isHebrew
+      ? `היי, כיף שהגעת! אני Nati-Bot. אפשר לשאול אותי הכל על נתי: הניסיון שלו בבינה מלאכותית ומודלי שפה, איך הוא בנה את הפרויקטים או את האתר הזה, הרקע שלו ברשתות וביטחון, או איך ליצור איתו קשר ישיר. מה מעניין אותך?`
+      : `Hey and welcome! I'm Nati-Bot. Ask me anything about Nati — his AI and LLM engineering work, projects like DataMap or OpenBars, how this portfolio was built, or how to reach him directly. What can I help with?`;
   }
 
-  // 3. AI Specific Experience & Skills (Quick Prompt 2: ספר על ניסיונו וכישוריו של נתנאל בתחום ה-AI)
-  const mentionsAI = q.includes('ai') || q.includes('בינה מלאכותית') || q.includes('למידת מכונה') || q.includes('machine learning') || q.includes('מודלי שפה') || q.includes('llm') || q.includes('סוכני');
-  const mentionsSkillsOrExp = q.includes('ניסיון') || q.includes('ניסיונו') || q.includes('כישור') || q.includes('כישוריו') || q.includes('יכולת') || q.includes('יכולות') || q.includes('תחום') || q.includes('רקע') || q.includes('experience') || q.includes('skills');
-
-  if (mentionsAI && mentionsSkillsOrExp) {
-    if (isHebrew) {
-      return `בתחום הבינה המלאכותית לנתי יש שילוב מרשים בין מחקר אקדמי מעמיק לפיתוח מערכות עובדות ומורכבות:
-
-במחקר ולימודים אקדמיים:
-נתי לומד כיום לתואר שני בהנדסת תוכנה (M.Sc) עם התמחות בבינה מלאכותית ומודלי שפה במכללת עזריאלי בירושלים. במסגרת זו הוא מתמחה ברשתות נוירונים עמוקות (Deep Neural Networks), למידת חיזוק (Reinforcement Learning) וסוכני AI אוטונומיים. בנוסף, הוא בוגר הכשרת ה-AI המתקדמת של חברת ELEVATION (שנת 2026), והסמכת Machine Learning from Theory to Practice מהפקולטה למדעי המחשב בצפון מקדוניה.
-
-בפיתוח מעשי וארכיטקטורת מערכות:
-הוא יצר את פלטפורמת DataMap – כלי Full-Stack לחוקרי ומפתחי LLM המשלב אלגוריתמי Embeddings וקלאסטרינג למיפוי ויזואלי של מערכי נתונים וארכיטקטורת RAG לשליפת הקשר ללא הזיות.
-בנוסף, הוא פיתח את EmotionFlow-LLM – מערכת כתיבה יצירתית מבוססת סוכני LangGraph המאפשרת שליטה עדינה ב-8 ממדי רגש בטקסטים בעברית ובאנגלית.
-ארגז הכלים שלו ב-AI כולל PyTorch, TensorFlow, LangGraph, כיוונון מודלים (Fine-Tuning), ועיבוד גרפי מקבילי עם CUDA.
-
-תרצה לשמוע עוד על ארכיטקטורת סוכני ה-AI שלו או על אחד הפרויקטים?`;
-    }
-    return `In Artificial Intelligence, Nati brings a strong synergy of graduate research and practical production engineering:
-
-Academic Research & Certifications:
-He is currently pursuing an M.Sc. in Software Engineering with an AI Specialization at Azrieli College of Engineering, focusing on deep neural networks, reinforcement learning, and autonomous agents. He also holds advanced credentials including AI for Software Developers from ELEVATION (2026) and Machine Learning from Theory to Practice from North Macedonia (2026).
-
-Production Architecture & Projects:
-He engineered DataMap, a full-stack platform that clusters, maps, and visualizes high-dimensional prompt-response datasets for LLMs using semantic embeddings and RAG pipelines.
-He also built EmotionFlow-LLM, an agentic writing assistant powered by LangGraph that controls emotional nuance across 8 core dimensions in Hebrew and English.
-His hands-on AI toolkit includes PyTorch, TensorFlow, LangGraph, LLM fine-tuning, and CUDA acceleration.
-
-Would you like to dive into his agentic architectures or a specific project?`;
+  // 3. Portfolio / This Website Architecture
+  if (
+    /איך נבנה האתר|האתר הזה|הפורטפוליו|פוליגונים|how was this (site|portfolio|website)|about this (site|portfolio)|low-poly/.test(
+      eq
+    )
+  ) {
+    return isHebrew
+      ? `האתר הזה נבנה ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס Low-Poly אינטראקטיבי מהיר שנתי פיתח בהתאמה אישית עם 6 צורות גיאומטריות, 6 סטים של צבעים, גשם צורות 3D מובנה והתאמת ביצועים אוטומטית למחשבים איטיים — וגם אני, Nati-Bot, רץ כאן בסטרימינג על Edge עם RAG.`
+      : `This portfolio is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background runs on a custom hardware-optimized 2D Low-Poly canvas engine featuring 6 geometric modes, 6 live color palettes, built-in 3D wireframe polyhedron rain, and automatic Eco performance scaling — paired with me (NATI-BOT) streaming over Edge with RAG.`;
   }
 
-  // 4. DataMap + RAG specifically (Quick Prompt 3: איך נבנה DataMap ומה התפקיד של RAG בפרויקט?)
-  const isDataMap = q.includes('datamap') || q.includes('data map') || q.includes('דאטה מאפ') || q.includes('דאטהמאפ');
-  const isRAG = q.includes('rag') || q.includes('retrieval') || q.includes('ריטריבל');
+  // 4. DataMap + RAG
+  const isDataMap = /datamap|data map|דאטה מאפ|דאטהמאפ/.test(eq);
+  const isRAG = /\brag\b|retrieval|ריטריבל/.test(eq);
 
   if (isDataMap && isRAG) {
-    if (isHebrew) {
-      return `DataMap היא פלטפורמת Full-Stack שנתי פיתח כדי לעזור לחוקרי ומפתחי AI להבין ולמפות מערכי נתונים של מודלי שפה.
+    return isHebrew
+      ? `DataMap היא פלטפורמת Full-Stack שנתי פיתח כדי לעזור לחוקרי ומפתחי AI להבין ולמפות מערכי נתונים של מודלי שפה.
 
 איך המערכת בנויה:
-הצד הוויזואלי נבנה ב-Next.js, React ו-TypeScript, ומספק חוויית חקירה אינטראקטיבית בדו-ממד ובתלת-ממד של וקטורי שיבוץ (Embeddings).
-בצד השרת רץ מנוע Python ו-FastAPI שמבצע חישובי דמיון סמנטי והורדת מימדים באלגוריתמי UMAP ו-t-SNE.
+הממשק נבנה ב-Next.js, React ו-TypeScript ומאפשר חקירה אינטראקטיבית של מרחבי Embeddings. בצד השרת רץ מנוע Python ו-FastAPI שמבצע קלאסטרינג, דמיון סמנטי והורדת מימדים (UMAP / t-SNE).
 
-מה תפקיד ה-RAG בפרויקט:
-ארכיטקטורת RAG (Retrieval-Augmented Generation) משמשת כגשר חי בין מאגר הווקטורים לבין ה-LLM. במקום להסתמך רק על מה שהמודל זוכר מהאימון, המערכת שולפת דוגמאות prompt-response דומות ומזריקה אותן כהקשר חי. זה מאפשר לחקור את הנתונים לעומק, לזהות הטיות ופערים במערך האימון, ולמנוע לחלוטין הזיות בהערכת המודל.`;
-    }
-    return `DataMap is a full-stack AI platform developed by Netanel to map, explore, and visualize prompt-response datasets for Large Language Models.
+תפקיד ה-RAG בפרויקט:
+ארכיטקטורת RAG מחברת את מאגר הווקטורים ישירות ל-LLM: במקום להסתמך רק על זיכרון האימון, המערכת שולפת דוגמאות prompt-response דומות ומזריקה אותן כהקשר מאומת. כך אפשר לאתר הטיות ופערים בנתונים ולמנוע הזיות.
+
+קישור לייב: https://data-map-beta.vercel.app/
+קוד ב-GitHub: https://github.com/natiBirhauz/DataMap`
+      : `DataMap is a full-stack AI platform Nati built to help AI engineers explore and map LLM prompt-response datasets.
 
 Architecture:
-The frontend is built with Next.js, React, and TypeScript, offering an interactive visual explorer for high-dimensional semantic spaces.
-The backend runs on Python and FastAPI, handling vector embeddings calculations, dimensionality reduction via UMAP and t-SNE, and semantic clustering.
+The frontend uses Next.js, React, and TypeScript for interactive exploration of semantic vector spaces, backed by a Python and FastAPI engine handling vector embeddings, semantic clustering, and UMAP/t-SNE dimensionality reduction.
 
-The Role of RAG:
-Retrieval-Augmented Generation connects the vector store directly to the model. Instead of relying on static pre-trained weights, the pipeline retrieves the most semantically relevant prompt-response pairs from the dataset and injects them as verified context. This enables engineers to analyze fine-tuning corpora, inspect dataset biases, and evaluate model performance without hallucinations.`;
+Role of RAG:
+Retrieval-Augmented Generation bridges the vector store directly to the LLM. Instead of relying on static weights, the pipeline retrieves semantically matched prompt-response pairs as grounded context, letting engineers uncover dataset biases and gaps without hallucinations.
+
+Live: https://data-map-beta.vercel.app/
+GitHub: https://github.com/natiBirhauz/DataMap`;
   }
 
   if (isDataMap) {
-    if (isHebrew) {
-      return `פרויקט DataMap הוא כלי Full-Stack שיצר נתי למיפוי ויזואלי ותיוג של דאטה-סטים למודלי שפה.
+    return isHebrew
+      ? `DataMap היא פלטפורמת Full-Stack שיצר נתי למיפוי ויזואלי, תיוג וקלאסטרינג של דאטה-סטים עבור מודלי שפה (LLMs). היא בנויה ב-Python, FastAPI, TensorFlow, LangGraph ו-Next.js ומאפשרת לזהות הטיות ופערים במערכי אימון לפני Fine-Tuning.
 
-הרעיון מאחוריו הוא לתת לחוקרי בינה מלאכותית אפשרות לראות בעין את מרחבי הווקטורים (Embeddings), לזהות אשכולות סמנטיים, לאתר פערים או הטיות בנתונים, ולסנן אלפי דוגמאות בקלות לפני שעושים Fine-Tuning. הוא נבנה ב-Python, FastAPI, Next.js, ואלגוריתמי קלאסטרינג מתקדמים. המערכת זמינה לייב בכתובת data-map-beta.vercel.app.`;
-    }
-    return `DataMap is a full-stack AI platform built by Netanel to explore, map, and visualize prompt-response datasets for LLMs.
+לייב: https://data-map-beta.vercel.app/
+גיטהאב: https://github.com/natiBirhauz/DataMap`
+      : `DataMap is a full-stack AI platform built by Nati to visually map, tag, and cluster LLM prompt-response datasets before fine-tuning. Built with Python, FastAPI, TensorFlow, LangGraph, and Next.js.
 
-It allows AI engineers to visually inspect semantic vector spaces in 2D and 3D, identify clusters, and detect dataset gaps or bias before fine-tuning. The tech stack includes Next.js, React, TypeScript, Python, FastAPI, and vector clustering pipelines. It is deployed live at data-map-beta.vercel.app.`;
+Live: https://data-map-beta.vercel.app/
+GitHub: https://github.com/natiBirhauz/DataMap`;
   }
 
-  // 5. EmotionFlow specifically
-  if (q.includes('emotion') || q.includes('flow') || q.includes('אמושן') || q.includes('רגש')) {
-    if (isHebrew) {
-      return `EmotionFlow-LLM הוא כלי כתיבה יצירתית חכם שנתי פיתח, שמאפשר שליטה בגוון הרגשי של טקסטים שמיוצרים על ידי AI.
+  // 5. EmotionFlow
+  if (/emotion|אמושן|רגש/.test(eq)) {
+    return isHebrew
+      ? `EmotionFlow-LLM הוא כלי כתיבה יצירתית מבוסס AI שנתי פיתח עם Python ו-LangGraph, המאפשר לכוונן 8 רגשות יסוד (שמחה, אמון, פחד, הפתעה, עצב, גועל, כעס וציפייה) ולייצר טקסטים מדויקים בעברית ובאנגלית.
 
-המשתמש יכול לכוונן סליידרים של 8 רגשות יסוד (שמחה, אמון, פחד, הפתעה, עצב, גועל, כעס, וציפייה), והמודל מתאים את סגנון הכתיבה באופן מדויק. הכלי תומך באופן מלא גם בעברית וגם באנגלית, ומבוסס על Python יחד עם ספריית LangGraph לניהול תהליכי עבודה אוטונומיים של סוכני AI. תוכל להתנסות בו ב-emotion-flow-llm-six.vercel.app.`;
-    }
-    return `EmotionFlow-LLM is an AI creative writing assistant developed by Netanel that provides fine-grained control over the emotional coloring of generated text.
+לייב: https://emotion-flow-llm-six.vercel.app/
+גיטהאב: https://github.com/natiBirhauz/EmotionFlow-LLM`
+      : `EmotionFlow-LLM is an AI creative writing tool built with Python and LangGraph that gives fine-grained control across 8 core emotions in both English and Hebrew.
 
-Users calibrate 8 core emotional dimensions (Joy, Trust, Fear, Surprise, Sadness, Disgust, Anger, and Anticipation) to shape stories, marketing copy, or pitches. It is fully bilingual in English and Hebrew and built with Python, LangGraph for agentic workflows, and Next.js.`;
+Live: https://emotion-flow-llm-six.vercel.app/
+GitHub: https://github.com/natiBirhauz/EmotionFlow-LLM`;
   }
 
-  // 6. Find Me (תמצא לי)
-  if (q.includes('find me') || q.includes('תמצא') || q.includes('מחירים') || q.includes('מוצרים')) {
-    if (isHebrew) {
-      return `תמצא לי הוא מנוע חיפוש וחיזוי חכם מבוסס AI שנתי בנה עבור שוק מוצרי הצריכה בישראל. המערכת סורקת אתרי סחר, מנרמלת נתונים, ומשתמשת במודלי למידת מכונה כדי לחזות זמינות מוצרים, פערי מחירים ומגמות מלאי עבור מגוון רחב של פריטים. הפרויקט רץ ב-isr-aeli.vercel.app.`;
-    }
-    return `Find Me (תמצא לי) is an AI-powered predictive search engine designed for the Israeli consumer market. It crawls commercial sources, normalizes unstructured pricing data, and predicts product availability and price trends using Python and machine learning models.`;
+  // 6. OpenBars
+  if (/openbars|open bars|אופן ברס|ברים|nightlife|leaflet/.test(eq)) {
+    return isHebrew
+      ? `OpenBars (פרויקט Open) היא פלטפורמת זמן-אמת לגילוי מעל 6,000 ברים, מועדונים ומסעדות בישראל על מפת Leaflet אינטראקטיבית במצב כהה, עם מדדי עומס חיים וסינון מרחק מדויק (0–40 ק״מ). נבנתה ב-React 19, Vite ו-JavaScript.
+
+לייב: https://open-tawny-mu.vercel.app
+גיטהאב: https://github.com/natiBirhauz/Open`
+      : `OpenBars (Project Open) is a real-time nightlife and dining discovery platform mapping 6,000+ verified venues across Israel on an interactive dark-mode Leaflet map with live crowd metrics and 0–40km filtering. Built with React 19, Vite, and JavaScript.
+
+Live: https://open-tawny-mu.vercel.app
+GitHub: https://github.com/natiBirhauz/Open`;
   }
 
-  // 7. BallStrike or Games
-  if (q.includes('ballstrike') || q.includes('ball strike') || q.includes('משחק') || q.includes('game') || q.includes('unity')) {
-    if (isHebrew) {
-      return `BallStrike הוא משחק ארקייד והתחמקות תלת-ממדי מהיר שנתי פיתח במנוע Unity עם C++ כחלק מלימודי התואר שלו. המשחק כולל מנוע פיזיקה מותאם, אפקטים חלקיקיים ומכניקת משחק דינמית. אפשר לשחק בו ישירות ב-itch.io ולראות את הקוד ב-GitHub.`;
-    }
-    return `BallStrike is a fast-paced 3D arcade dodging game developed in Unity with C++. It features real-time physics simulations, particle shaders, and progressive mechanics. It is available to play on itch.io and inspect on GitHub.`;
+  // 7. Find Me
+  if (/find me|תמצא|מחירים|מוצרים/.test(eq)) {
+    return isHebrew
+      ? `תמצא לי הוא מנוע חיפוש וחיזוי מבוסס AI שנתי בנה לבדיקת זמינות ומחירים של מוצרים בישראל — מעט ועד דירה — באמצעות Python, PyTorch ו-LangGraph.
+
+דמו לייב: https://isr-aeli.vercel.app/`
+      : `Find Me (תמצא לי) is an AI predictive search engine Nati built to check product availability and pricing across Israel using Python, PyTorch, and LangGraph.
+
+Live demo: https://isr-aeli.vercel.app/`;
   }
 
-  // 7b. Open / OpenBars
-  if (q.includes('openbars') || q.includes('open bars') || q.includes('אופן ברס') || q.includes('אופן') || (q.includes('open') && (q.includes('bar') || q.includes('project') || q.includes('פרויקט') || q.includes('מפה')))) {
-    if (isHebrew) {
-      return `OpenBars (פרויקט Open) היא פלטפורמת זמן-אמת שנתי פיתח לגילוי מעל 6,000 מקומות בילוי, ברים, מועדונים ומסעדות בישראל.
+  // 8. BallStrike (fixed: Unity with C#!)
+  if (/ballstrike|ball strike|משחק|game|unity/.test(eq)) {
+    return isHebrew
+      ? `BallStrike הוא משחק ארקייד תלת-ממדי מהיר שנתי פיתח במנוע Unity עם C# ומנוע פיזיקה מותאם במסגרת לימודי התואר השני במכללת עזריאלי.
 
-המערכת מציגה מפה אינטראקטיבית חשוכה (Dark Mode) המבוססת על Leaflet, עם מדדי עומס חיים (Live Crowdedness), סליידר סינון מרחק מדויק (0-40 ק"מ), חיפוש ערים וכתובות, שעות פתיחה ודירוגים אמיתיים. הפרויקט נבנה ב-React 19, Vite, Leaflet ו-JavaScript, וזמין לצפייה ב-GitHub (https://github.com/natiBirhauz/Open) ובלייב ב-https://open-tawny-mu.vercel.app.`;
-    }
-    return `OpenBars (Project Open) is a real-time nightlife and dining discovery platform engineered by Netanel.
+שחק ב-itch.io: https://natibirhauz.itch.io/ball-strike
+קוד ב-GitHub: https://github.com/natiBirhauz/BallStrike`
+      : `BallStrike is a fast-paced 3D arcade dodging game built in Unity with C# and custom physics simulations as part of Nati's M.Sc. studies at Azrieli College of Engineering.
 
-It maps over 6,000 verified bars, clubs, pubs, and restaurants across Israel on an interactive dark-mode Leaflet map. It features real-time crowdedness metrics, precision distance filtering (0-40 km), operating hours, rating filters, and search capabilities. Built with React 19, Vite, Leaflet, and JavaScript. Live at https://open-tawny-mu.vercel.app and on GitHub at https://github.com/natiBirhauz/Open.`;
+Play on itch.io: https://natibirhauz.itch.io/ball-strike
+GitHub: https://github.com/natiBirhauz/BallStrike`;
   }
 
-  // 8. RAG explanation
+  // 9. AI Experience & Skills
+  const mentionsAI = /ai|בינה מלאכותית|למידת מכונה|machine learning|מודלי שפה|llm|סוכני/.test(eq);
+  const mentionsExp = /ניסיון|ניסיונו|כישור|יכולת|תחום|רקע|experience|skills/.test(eq);
+  if (mentionsAI && mentionsExp) {
+    return isHebrew
+      ? `בתחום ה-AI נתי משלב מחקר אקדמי מתקדם עם הנדסת מערכות פרודקשן:
+
+באקדמיה ובהסמכות: לומד כיום לתואר שני בהנדסת תוכנה (M.Sc) בהתמחות AI במכללת עזריאלי (רשתות נוירונים עמוקות, למידת חיזוק וסוכנים אוטונומיים), לצד הסמכות מתקדמות מ-ELEVATION ומצפון מקדוניה (2026).
+
+בפיתוח מעשי: בנה את DataMap (ויזואליזציית Embeddings ו-RAG ל-LLM), את EmotionFlow-LLM (סוכני LangGraph בשליטה רגשית בעברית ובאנגלית) ואת NATI-BOT שכאן באתר. הסטאק שלו כולל PyTorch, TensorFlow, LangGraph, Fine-Tuning ו-CUDA.`
+      : `In AI, Nati bridges graduate research with shipped production systems:
+
+Academic & Certifications: Pursuing an M.Sc. in Software Engineering (A.I. Focus) at Azrieli College of Engineering (Deep Neural Networks, Reinforcement Learning, Autonomous Agents), plus 2026 AI certifications from ELEVATION and North Macedonia.
+
+Shipped Systems: Engineered DataMap (LLM dataset visualization & RAG), EmotionFlow-LLM (bilingual LangGraph creative agent), and NATI-BOT right here. Core AI toolkit: PyTorch, TensorFlow, LangGraph, Fine-Tuning, and CUDA.`;
+  }
+
+  // 10. RAG explanation
   if (isRAG) {
-    if (isHebrew) {
-      return `RAG (קיצור של Retrieval-Augmented Generation) היא ארכיטקטורה שמשדרגת מודלי שפה על ידי חיבור שלהם למאגר מידע חיצוני מאומת, כמו מסד נתונים וקטורי.
-
-במקום שהמודל רק ינחש על סמך מה שהוא למד בעבר (מה שגורם להזיות), ב-RAG השאילתה שלך מחפשת קודם מסמכים רלוונטיים לפי דמיון סמנטי, המסמכים האלו מועברים למודל כהקשר עובדתי, ורק אז הוא מנסח תשובה מנומקת ומדויקת. נתי משתמש ב-RAG בפרויקט DataMap ובסוכני ה-AI שהוא בונה.`;
-    }
-    return `RAG (Retrieval-Augmented Generation) is an AI architecture that enhances LLM accuracy by querying an external vector knowledge base before generating an answer.
-
-First, your question is converted into an embedding to retrieve the most relevant factual context. That context is injected into the model's prompt, allowing it to produce accurate, grounded answers while eliminating hallucinations. Nati actively implements RAG in DataMap and custom AI agent workflows.`;
+    return isHebrew
+      ? `RAG (Retrieval-Augmented Generation) היא ארכיטקטורה שמחברת מודל שפה למאגר מידע חיצוני מאומת: קודם שולפים לפי דמיון סמנטי את קטעי המידע הרלוונטיים ביותר, ורק אז המודל מנסח תשובה מבוססת עובדות בלי הזיות. נתי מיישם RAG בפרויקט DataMap ובסוכני AI כמו NATI-BOT.`
+      : `RAG (Retrieval-Augmented Generation) pairs an LLM with a verified external knowledge base: relevant context is retrieved semantically first and injected into the prompt so the model gives accurate, grounded answers instead of hallucinating. Nati uses RAG in DataMap and agent pipelines like NATI-BOT.`;
   }
 
-  // 9. All projects overview
-  if (q.includes('projects') || q.includes('פרויקט') || q.includes('what did he build') || q.includes('מה בנה') || q.includes('עבודות')) {
-    if (isHebrew) {
-      return `נתי בנה כמה פרויקטים מרשימים מאוד שמדגימים את היכולות שלו ב-AI וב-Full-Stack:
+  // 11. All Projects overview
+  if (/projects|פרויקט|what did he build|מה בנה|עבודות/.test(eq)) {
+    return isHebrew
+      ? `הנה הפרויקטים הבולטים של נתי:
 
-DataMap: מערכת Full-Stack לחקירה, מיפוי ויזואלי ותיוג של מאגרי נתונים למודלי שפה בעזרת embeddings, קלאסטרינג ו-RAG.
-EmotionFlow-LLM: פלטפורמת כתיבה מבוססת סוכני LangGraph המאפשרת שליטה מדויקת ברגשות של הטקסט שנוצר, בעברית ובאנגלית.
-OpenBars: פלטפורמת זמן-אמת לאיתור מעל 6,000 ברים ומועדונים בישראל עם מפה אינטראקטיבית חשוכה, מדדי עומס וחיפוש.
-תמצא לי: מנוע חיזוי מחירים וזמינות מוצרים מבוסס AI בישראל.
-BallStrike: משחק פעולה תלת-ממדי שפותח במנוע Unity ב-C++ עם פיזיקה מותאמת.
-Amitsim: אפליקציית Web שנבנתה עבור עמותה קהילתית עם React ו-Firebase.
+DataMap: מיפוי ויזואלי ו-RAG למערכי נתונים של מודלי שפה (https://data-map-beta.vercel.app/)
+EmotionFlow-LLM: כתיבה יצירתית עם שליטה ב-8 רגשות בעזרת LangGraph (https://emotion-flow-llm-six.vercel.app/)
+OpenBars: מפת זמן-אמת ל-6,000+ ברים ומסעדות בישראל (https://open-tawny-mu.vercel.app)
+תמצא לי: מנוע חיפוש וחיזוי מחירים מבוסס AI (https://isr-aeli.vercel.app/)
+BallStrike: משחק ארקייד תלת-ממדי ב-Unity ו-C# (https://natibirhauz.itch.io/ball-strike)
 
-על איזה מהפרויקטים תרצה לשמוע בהרחבה?`;
-    }
-    return `Here are the main projects developed by Netanel:
+על איזה מהם תרצה לשמוע עוד?`
+      : `Here are Nati's flagship projects:
 
-DataMap: A full-stack platform to map, explore, and cluster prompt-response datasets for LLMs using semantic embeddings.
-EmotionFlow-LLM: An agentic writing tool built with LangGraph that controls emotional coloring across 8 core emotions in Hebrew and English.
-OpenBars: A real-time nightlife & dining discovery platform mapping over 6,000 venues across Israel with interactive Leaflet map and live crowd metrics.
-Find Me (תמצא לי): An AI predictive retail search engine for Israeli consumer goods.
-BallStrike: A fast-paced 3D arcade physics game built in Unity.
-Amitsim: A community engagement web platform built with React and Firebase.
+DataMap: Visual explorer & RAG pipeline for LLM datasets (https://data-map-beta.vercel.app/)
+EmotionFlow-LLM: Bilingual 8-emotion creative writing agent with LangGraph (https://emotion-flow-llm-six.vercel.app/)
+OpenBars: Real-time dark-mode Leaflet map of 6,000+ venues across Israel (https://open-tawny-mu.vercel.app)
+Find Me (תמצא לי): AI price & availability prediction engine (https://isr-aeli.vercel.app/)
+BallStrike: Fast-paced 3D arcade game built in Unity & C# (https://natibirhauz.itch.io/ball-strike)
 
-Which project would you like to dive deeper into?`;
+Which one would you like to dive into?`;
   }
 
-  // 10. Skills & Tech Stack (Quick Prompt 1: מה היכולות העיקריות של נתנאל בירהאוז?)
-  if (
-    q.includes('skill') ||
-    q.includes('stack') ||
-    q.includes('technolog') ||
-    q.includes('abilities') ||
-    q.includes('languages') ||
-    q.includes('frameworks') ||
-    q.includes('כישור') ||
-    q.includes('יכולת') ||
-    q.includes('סטאק') ||
-    q.includes('טכנולוג') ||
-    q.includes('שפות') ||
-    q.includes('שפה') ||
-    q.includes('כלים') ||
-    q.includes('כלי')
-  ) {
-    if (isHebrew) {
-      return `הארגז הטכנולוגי של נתי מגוון ומכסה את כל שכבות הפיתוח המודרניות:
-
-בעולם הבינה המלאכותית: פיתוח סוכני AI אוטונומיים עם LangGraph, ארכיטקטורות RAG, רשתות נוירונים עמוקות (Deep Neural Networks), מודלי שפה גדולים (LLMs), למידת חיזוק (Reinforcement Learning), כיוונון מודלים, PyTorch, TensorFlow ו-CUDA.
-
-בפיתוח Full-Stack: הוא שולט ב-Next.js, React, TypeScript, JavaScript, Python (FastAPI ו-Flask), Node.js, Tailwind CSS, וגרפיקה מתקדמת עם Three.js ו-WebGL.
-
-שפות תכנות: Python, ++C, סי, ג׳אווה, C#, JavaScript, TypeScript, HTML, CSS ו-CUDA.
-
-תשתיות, ענן ורשתות: ניסיון מעמיק בניתוב ארגוני TCP/IP, מתגי ונתבי Cisco ו-Juniper, הצפנות Check Point, לינוקס, Docker, Git, CI/CD, ענן Vercel ו-Railway, וניתוח פרוטוקולים עם Wireshark.`;
-    }
-    return `Netanel has a well-rounded and versatile technical stack bridging AI, software engineering, and infrastructure:
-
-Artificial Intelligence & Machine Learning: Autonomous AI Agents with LangGraph, RAG systems, Deep Neural Networks, Large Language Models, Reinforcement Learning, Model Fine-Tuning, PyTorch, TensorFlow, and CUDA GPU acceleration.
-
-Full-Stack Engineering: Next.js, React, TypeScript, JavaScript, Python (FastAPI, Flask), Node.js, Tailwind CSS, and WebGL/Three.js.
-
-Programming Languages: Python, C++, C, Java, C#, JavaScript, TypeScript, HTML, CSS, CUDA.
-
-Infrastructure & Networking: Enterprise TCP/IP routing, Cisco and Juniper hardware, Check Point encryptors, Linux systems, Docker, Git, CI/CD, Vercel, Railway, and Wireshark diagnostics.`;
+  // 12. Spoken Languages
+  if (/אילו שפות|דובר|רוסית|אנגלית|russian|spoken languages|what languages does/.test(eq)) {
+    return isHebrew
+      ? `נתי דובר 3 שפות שוטף: עברית (שפת אם), רוסית (שפת אם), ואנגלית ברמה גבוהה מאוד — ובשפות תכנות הוא עובד עם Python, TypeScript, JavaScript, C++, C, C#, Java ו-CUDA.`
+      : `Nati speaks three human languages fluently — Hebrew (native), Russian (native), and English (fluent) — and codes in Python, TypeScript, JavaScript, C++, C, C#, Java, and CUDA.`;
   }
 
-  // 11. Certifications and Courses
-  if (
-    q.includes('certif') ||
-    q.includes('course') ||
-    q.includes('elevation') ||
-    q.includes('macedonia') ||
-    q.includes('הסמכ') ||
-    q.includes('קורס') ||
-    q.includes('תעוד') ||
-    q.includes('הכשר')
-  ) {
-    if (isHebrew) {
-      return `נתי מקפיד להעמיק ולהתעדכן בחזית הטכנולוגיה. יש לו הסמכות והכשרות בולטות ועדכניות בבינה מלאכותית:
+  // 13. Skills & Stack
+  if (/skill|stack|technolog|abilities|frameworks|כישור|יכולת|סטאק|טכנולוג|כלים/.test(eq)) {
+    return isHebrew
+      ? `הסטאק הטכנולוגי של נתי:
 
-הכשרת AI for Software Developers במסלול מתקדם של חברת ELEVATION (שנת 2026).
-הסמכת Machine Learning from Theory to Practice מהפקולטה למדעי המחשב והנדסה בצפון מקדוניה (2026).
-קורסי התמחות מתקדמים במסגרת התואר השני במכללת עזריאלי ברשתות נוירונים עמוקות (Deep Neural Networks), למידת חיזוק (Reinforcement Learning), וכלי ויזואליזציה מתקדמים לנתונים (2026).`;
-    }
-    return `Nati continuously expands his engineering depth with specialized AI certifications:
+AI ו-ML: סוכני LangGraph, מערכות RAG, מודלי שפה (LLMs), רשתות נוירונים עמוקות, למידת חיזוק, PyTorch, TensorFlow ו-CUDA.
+Full-Stack: Next.js, React 19, TypeScript, JavaScript, Python (FastAPI), Node.js, Tailwind CSS.
+שפות תכנות: Python, C++, C, C#, Java, TypeScript, JavaScript, HTML ו-CSS.
+תשתיות ורשתות: ניתוב TCP/IP, ציוד Cisco ו-Juniper, הצפנות Check Point, Linux, Docker, Git, Vercel, Railway ו-Wireshark.`
+      : `Nati's core technical stack:
 
-AI for Software Developers - Advanced Track from ELEVATION (2026).
-Machine Learning from Theory to Practice from the Faculty of Computer Science and Engineering, North Macedonia (2026).
-Graduate specialization courses at Azrieli College of Engineering in Deep Neural Networks, Reinforcement Learning in AI, and Advanced Data Visualization Tools (2026).`;
+AI & ML: Autonomous Agents (LangGraph), RAG, LLMs, Deep Neural Networks, Reinforcement Learning, PyTorch, TensorFlow, CUDA.
+Full-Stack: Next.js, React 19, TypeScript, JavaScript, Python (FastAPI), Node.js, Tailwind CSS.
+Languages: Python, C++, C, C#, Java, TypeScript, JavaScript, HTML, CSS.
+Infrastructure & Networking: Enterprise TCP/IP, Cisco, Juniper, Check Point encryptors, Linux, Docker, Git, Vercel, Railway, Wireshark.`;
   }
 
-  // 12. Education, Degrees & GPA
-  if (
-    q.includes('educat') ||
-    q.includes('degree') ||
-    q.includes('college') ||
-    q.includes('university') ||
-    q.includes('azrieli') ||
-    q.includes('gpa') ||
-    q.includes('תואר') ||
-    q.includes('השכלה') ||
-    q.includes('לימוד') ||
-    q.includes('עזריאלי') ||
-    q.includes('מכלל') ||
-    q.includes('אורט') ||
-    q.includes('ציון') ||
-    q.includes('ממוצע') ||
-    q.includes('טכנאי')
-  ) {
-    if (isHebrew) {
-      return `הרקע האקדמי של נתי כולל:
-
-תואר שני בהנדסת תוכנה עם התמחות בבינה מלאכותית (M.Sc) במכללת עזריאלי להנדסה בירושלים (2025 עד היום), שבו הוא מתמקד ברשתות נוירונים עמוקות, למידת חיזוק ומודלי שפה.
-
-תואר ראשון בהנדסת תוכנה (B.Sc) ממכללת עזריאלי להנדסה (2019 עד 2024), אותו סיים בממוצע 87. ציונים בולטים בתואר: 100 ב-DevOps, 100 בפיתוח אנדרואיד, 90 בפיתוח Web, ו-89 בתכנות מונחה עצמים (OOP).
-
-דיפלומת טכנאי תוכנה ממכללת אורט גבעת רם בירושלים (2011 עד 2012), אותה סיים בהצטיינות בממוצע 93.
-
-בנוסף, הוא בעל הסמכות AI מ-ELEVATION ומצפון מקדוניה.`;
-    }
-    return `Netanel's educational background includes:
-
-M.Sc. in Software Engineering with an AI Specialization from Azrieli College of Engineering, Jerusalem (2025 to Present), focusing on deep neural networks, reinforcement learning, and autonomous agents.
-
-B.Sc. in Software Engineering from Azrieli College of Engineering (2019 to 2024), graduating with an 87 GPA. Notable coursework: DevOps (100), Android Development (100), Web Development (90), and OOP (89).
-
-Practical Software Technician Degree from Ort Givat Ram College (2011 to 2012) with a 93 GPA.
-
-He also holds recent advanced AI certifications from ELEVATION and North Macedonia.`;
+  // 14. Why hire Nati / Strengths
+  if (/למה לגייס|למה לבחור|חוזקות|יתרון|why hire|why nati|strengths/.test(eq)) {
+    return isHebrew
+      ? `מה שמייחד את נתי הוא השילוב הנדיר בין עומק הנדסי ב-AI (תואר שני בהתמחות AI + פרויקטים עובדים ב-LangGraph ו-RAG), יכולת Full-Stack מקצה לקצה, ומנהיגות מוכחת תחת לחץ ממאות ימי פיקוד ביחידת חושן-מבא וניסיון בפרויקטים ביטחוניים ברפאל ואלביט. הוא לומד מהר, משתלב טבעית בצוות ולוקח בעלות מלאה על משימות.`
+      : `What sets Nati apart is a rare mix of graduate-level AI engineering (M.Sc. + shipped LangGraph/RAG platforms), end-to-end Full-Stack delivery, and battle-tested team leadership from 400+ reserve days leading encrypted telecom teams in IDF Unit Hoshen-MABA and defense work with REFAEL and Elbit. He ramps up fast and owns problems end to end.`;
   }
 
-  // 13. Military Experience
-  if (
-    q.includes('militar') ||
-    q.includes('army') ||
-    q.includes('idf') ||
-    q.includes('hoshen') ||
-    q.includes('reserve') ||
-    q.includes('צבא') ||
-    q.includes('צבאי') ||
-    q.includes('מילואים') ||
-    q.includes('חושן') ||
-    q.includes('מבא') ||
-    q.includes('ברזל')
-  ) {
-    if (isHebrew) {
-      return `השירות הצבאי של נתי כולל רקע פיקודי ומבצעי משמעותי במערכות תקשורת ואבטחה:
-
-במילואים: הוא משרת כראש צוות ביחידת חושן-מבא (אוקטובר 2024 עד 2025), עם מעל 400 ימי מילואים במלחמת חרבות ברזל. בתפקיד זה פיקד על צוותים בניהול תשתיות תקשורת מוצפנות קריטיות, נתבי Cisco ו-Juniper, והצפנות Check Point תחת תנאי לחץ מבצעיים.
-
-בשירות הסדיר: שימש כראש צוות תקשורת ביחידת חושן (שירות סדיר מלא, 2012 עד 2015), שם ניהל והקים תשתיות רשת טקטיות, קווי תמסורת רחבי פס ומערכות תמסורת RF וסלולר.`;
-    }
-    return `Netanel has an extensive operational and military leadership record:
-
-IDF Reservist Team Leader at Unit Hoshen-MABA (Oct 2024 to 2025): Over 400 active duty reserve days during wartime, leading teams managing critical high-availability communication backbones, encrypted data links, Cisco and Juniper enterprise routing, and Check Point security devices under intense operational pressure.
-
-IDF Unit Hoshen Network Team Leader (2012 to 2015, full military service): Led tactical telecom teams, deploying wide-area communication networks and cellular/RF relays.`;
+  // 15. Certifications
+  if (/certif|course|elevation|macedonia|הסמכ|קורס|תעוד|הכשר/.test(eq)) {
+    return isHebrew
+      ? `ההסמכות המרכזיות של נתי ב-AI (2026):
+AI for Software Developers במסלול מתקדם של ELEVATION, הסמכת Machine Learning from Theory to Practice מהפקולטה למדעי המחשב בצפון מקדוניה, וקורסי התמחות מתקדמים בתואר השני בעזריאלי ברשתות נוירונים עמוקות, למידת חיזוק וויזואליזציית נתונים.`
+      : `Nati's specialized AI certifications (2026):
+AI for Software Developers Advanced Track (ELEVATION), Machine Learning from Theory to Practice (Faculty of Computer Science & Engineering, North Macedonia), and graduate specialization courses at Azrieli in Deep Neural Networks, Reinforcement Learning, and Data Visualization.`;
   }
 
-  // 14. Work / Professional Experience
-  if (
-    q.includes('comm-it') ||
-    q.includes('commit') ||
-    q.includes('bezeq') ||
-    q.includes('refael') ||
-    q.includes('elbit') ||
-    q.includes('עבודה') ||
-    q.includes('עבד') ||
-    q.includes('תעסוק') ||
-    q.includes('אינטגרטור') ||
-    q.includes('רפאל') ||
-    q.includes('אלביט') ||
-    q.includes('בזק') ||
-    q.includes('סקרץ') ||
-    q.includes('scratch')
-  ) {
-    if (isHebrew) {
-      return `הניסיון המקצועי של נתי בתעשייה כולל:
-
-בודק תוכנה (QA) ואינטגרטור ב-Comm-IT (שנים 2017 עד 2018): עבד במסגרת פרויקטים ביטחוניים ברפאל (REFAEL Ltd) ובאלביט מערכות (Elbit Systems Ltd) עם סיווג ביטחוני אזרחי 3. הוא פיתח כלי אוטומציה וסקריפטים ב-Python, Java ואנדרואיד, ותפעל וניהל ניתוב ציוד תקשורת והצפנה של Cisco, Juniper ו-Check Point.
-
-טכנאי אינטרנט וטלפוניה בבזק (2016 עד 2017): טיפול בתשתיות תקשורת רחבות פס, סיבים אופטיים, יחידות DSLAM וטלפוניה עסקית.
-
-מורה לתכנות ב-Scratch במסגרת מלגה (2020 עד 2022): לימד ילדים ובני נוער יסודות תכנות, חשיבה לוגית ואלגוריתמיקה.`;
-    }
-    return `Netanel's industry work experience includes:
-
-QA Engineer & Integrator at Comm-IT (2017 to 2018): Contracted at major defense firms REFAEL Ltd and Elbit Systems Ltd with Civil Security Classification 3. Developed automation tools and scripts in Java, Python, and Android, and operated Cisco, Juniper, and Check Point network routing and encryption equipment.
-
-Internet and Telephony Technician at Bezeq Ltd (2016 to 2017): Handled broadband infrastructure, optical fiber diagnostics, DSLAM units, and business communications.
-
-Scratch Teacher on scholarship (2020 to 2022): Taught programming fundamentals and algorithmic logic to students.`;
+  // 16. Education
+  if (/educat|degree|college|university|azrieli|gpa|תואר|השכלה|לימוד|עזריאלי|אורט|ציון|ממוצע/.test(eq)) {
+    return isHebrew
+      ? `השכלה:
+תואר שני (M.Sc) בהנדסת תוכנה בהתמחות AI במכללת עזריאלי בירושלים (2025 עד היום).
+תואר ראשון (B.Sc) בהנדסת תוכנה מעזריאלי (2019–2024) בממוצע 87 — כולל 100 ב-DevOps, 100 באנדרואיד, 90 ב-Web ו-89 ב-OOP.
+דיפלומת טכנאי תוכנה מאורט גבעת רם (2011–2012) בממוצע 93.`
+      : `Education:
+M.Sc. in Software Engineering (A.I. Focus), Azrieli College of Engineering Jerusalem (2025–Present).
+B.Sc. in Software Engineering, Azrieli College of Engineering (2019–2024), 87 GPA — including 100 in DevOps, 100 in Android, 90 in Web Development, and 89 in OOP.
+Practical Software Technician Degree, Ort Givat Ram College (2011–2012), 93 GPA.`;
   }
 
-  // 15. Comprehensive Background / CV / Resume
-  if (
-    q.includes('רקע') ||
-    q.includes('קורות חיים') ||
-    q.includes('קורות החיים') ||
-    q.includes('קו"ח') ||
-    q.includes('הקו"ח') ||
-    q.includes('קו״ח') ||
-    q.includes('הקו״ח') ||
-    q.includes('רזומה') ||
-    q.includes('מי זה נתי') ||
-    q.includes('מי הוא') ||
-    q.includes('ספר לי על נתי') ||
-    q.includes('ספר על נתי') ||
-    q.includes('resume') ||
-    q.includes('cv') ||
-    q.includes('background') ||
-    q.includes('about nati')
-  ) {
-    if (isHebrew) {
-      return `נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה שמפתח מערכות תוכנה כבר מגיל 15. כרגע הוא לומד לתואר שני בהנדסת תוכנה עם התמחות בבינה מלאכותית ומודלי שפה (LLMs) במכללת עזריאלי.
-
-הוא מביא שילוב מעשי וחזק:
-בפיתוח ובינה מלאכותית: בניית סוכני AI אוטונומיים עם LangGraph, ארכיטקטורות RAG, רשתות נוירונים עמוקות, ויישומי Full-Stack מלאים (כמו DataMap ו-EmotionFlow).
-בפיקוד ותשתיות רשת: מעל 400 ימי מילואים במלחמת חרבות ברזל כמפקד צוות ביחידת חושן-מבא בניהול רשתות מוצפנות קריטיות, ושירות סדיר מלא כמפקד צוות תקשורת בחושן.
-בתעשייה הביטחונית: עבודה בחברת Comm-IT בפרויקטים ביטחוניים עבור רפאל ואלביט מערכות בסיווג אזרחי 3.
-
-הוא אדם חברותי ומנהיג טבעי עם יכולת למידה מהירה ועצמאית שמתאקלם בקלות בכל צוות. תוכל ליצור איתו קשר ישיר במייל nati4455@gmail.com או בטלפון 054-6350098.`;
-    }
-    return `Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Developer who has been writing code since age 15. He is currently pursuing his M.Sc. in Software Engineering with an AI Specialization at Azrieli College of Engineering.
-
-Key highlights:
-AI and Full-Stack: Specializes in autonomous AI agents (LangGraph), RAG frameworks, deep neural networks, and modern web platforms like DataMap and EmotionFlow.
-Operational Leadership: Over 400 active reserve days during wartime as a Team Leader in IDF Unit Hoshen-MABA managing mission-critical encrypted networks, plus 3 full years as Network Team Leader in Unit Hoshen.
-Defense Industry: Worked at Comm-IT on defense systems for REFAEL and Elbit Systems with Civil Security Clearance 3.
-
-He is an extrovert, fast learner, and natural team leader. You can reach him directly at nati4455@gmail.com or 054-6350098.`;
+  // 17. Military
+  if (/militar|army|idf|hoshen|reserve|צבא|מילואים|חושן|מבא|ברזל/.test(eq)) {
+    return isHebrew
+      ? `שירות צבאי ופיקודי:
+במילואים (2024–2025): מעל 400 ימי מילואים פעילים במלחמת חרבות ברזל כמפקד צוות ביחידת חושן-מבא — ניהול תשתיות תקשורת מוצפנות קריטיות, נתבי Cisco ו-Juniper והצפנות Check Point תחת לחץ מבצעי.
+בסדיר (2012–2015): ראש צוות תקשורת ביחידת חושן בהקמת תשתיות רשת רחבות פס ומערכות RF וסלולר.`
+      : `Military & Operational Leadership:
+IDF Unit Hoshen-MABA (2024–2025): 400+ active wartime reserve days as Operational Team Leader managing mission-critical encrypted telecom backbones, Cisco/Juniper routing, and Check Point security devices.
+IDF Unit Hoshen (2012–2015): 3 full years as Network Team Leader deploying wide-area tactical links and RF/cellular relays.`;
   }
 
-  // 16. Contact & Hiring
-  if (
-    q.includes('contact') ||
-    q.includes('email') ||
-    q.includes('phone') ||
-    q.includes('reach') ||
-    q.includes('hire') ||
-    q.includes('hiring') ||
-    q.includes('job') ||
-    q.includes('מייל') ||
-    q.includes('אימייל') ||
-    q.includes('טלפון') ||
-    q.includes('צור קשר') ||
-    q.includes('יצירת קשר') ||
-    q.includes('גיוס') ||
-    q.includes('ראיון')
-  ) {
-    if (isHebrew) {
-      return `תוכל ליצור קשר ישיר עם נתנאל (נתי) בירהאוז בכל אחת מהדרכים הבאות:
+  // 18. Work experience
+  if (/comm-it|commit|bezeq|refael|elbit|עבודה|תעסוק|רפאל|אלביט|בזק|scratch|סקרץ/.test(eq)) {
+    return isHebrew
+      ? `ניסיון בתעשייה:
+QA ואינטגרטור ב-Comm-IT (2017–2018): פרויקטים ביטחוניים ברפאל ובאלביט מערכות בסיווג אזרחי 3 — פיתוח אוטומציה ב-Python, Java ואנדרואיד, ותפעול ציוד Cisco, Juniper ו-Check Point.
+טכנאי אינטרנט וטלפוניה בבזק (2016–2017): סיבים אופטיים, DSLAM ותקשורת עסקית.
+מורה ל-Scratch במסגרת מלגה (2020–2022): הוראת יסודות תכנות וחשיבה אלגוריתמית.`
+      : `Industry Experience:
+QA Engineer & Integrator at Comm-IT (2017–2018): Defense projects at REFAEL and Elbit Systems (Civil Clearance 3) — built automation tools in Python, Java, and Android; operated Cisco, Juniper, and Check Point equipment.
+Internet & Telephony Technician at Bezeq Ltd (2016–2017): Optical fiber, DSLAM units, and enterprise telephony.
+Scratch Teacher on scholarship (2020–2022): Taught programming logic to students.`;
+  }
 
-אימייל: nati4455@gmail.com
+  // 19. Contact & Hiring (fixed LinkedIn URL!)
+  if (/contact|email|phone|reach|hire|hiring|מייל|אימייל|טלפון|צור קשר|יצירת קשר|גיוס|ראיון|לינקדאין|linkedin/.test(eq)) {
+    return isHebrew
+      ? `אפשר ליצור קשר ישיר עם נתי כאן:
+
+מייל: nati4455@gmail.com
 טלפון: 054-6350098
 מיקום: נתניה, ישראל
-לינקדאין: linkedin.com/in/netanel-birhauz
-גיטהאב: github.com/natiBirhauz
+לינקדאין: https://www.linkedin.com/in/nati-birhauz-296724159/
+גיטהאב: https://github.com/natiBirhauz
 
-נתי פתוח להזדמנויות מאתגרות בתחומי הנדסת AI, סוכני LLM ופיתוח Full-Stack, וישמח מאוד לשוחח!`;
-    }
-    return `You can reach Netanel (Nati) Birhauz directly via:
+נתי פתוח להזדמנויות מאתגרות בתחומי הנדסת AI, סוכני LLM ופיתוח Full-Stack וישמח לשוחח!`
+      : `You can reach Netanel (Nati) Birhauz directly via:
 
 Email: nati4455@gmail.com
 Phone: 054-6350098
 Location: Netanya, Israel
-LinkedIn: linkedin.com/in/netanel-birhauz
-GitHub: github.com/natiBirhauz
+LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/
+GitHub: https://github.com/natiBirhauz
 
-He is open to exciting opportunities in AI Software Engineering, LLM agents, and Full-Stack development.`;
+He is open to exciting roles in AI Software Engineering, LLM agents, and Full-Stack development.`;
   }
 
-  // 17. Hobbies & Personality
-  if (q.includes('hobb') || q.includes('cook') || q.includes('gaming') || q.includes('space') || q.includes('תחביב') || q.includes('בישול') || q.includes('גיימינג') || q.includes('חלל')) {
-    if (isHebrew) {
-      return `מחוץ לעולם התכנות והבינה המלאכותית, נתי הוא גיימר נלהב (PlayStation ו-PC), חובב מושבע של אסטרופיזיקה וחקר החלל, ואוהב מאוד את עולם הבישול והקולינריה, שבו הוא ממציא ומפתח מתכונים מקוריים משלו. הוא אדם חברותי ומנהיג טבעי עם אנרגיות מעולות בצוות.`;
-    }
-    return `Outside of coding, Netanel is an avid gamer on PC and PlayStation, fascinated by astrophysics and space exploration, and a passionate culinary creator who develops his own original gourmet recipes. He is an extrovert who brings great positive energy to engineering teams.`;
+  // 20. Comprehensive Background / CV
+  if (/רקע|קורות חיים|קו"ח|קו״ח|רזומה|מי זה נתי|ספר.*על נתי|resume|\bcv\b|background|about nati/.test(eq)) {
+    return isHebrew
+      ? `נתנאל (נתי) בירהאוז הוא מהנדס תוכנה ומומחה AI מנתניה שמתכנת מגיל 15 ולומד כיום לתואר שני בהנדסת תוכנה (התמחות AI) במכללת עזריאלי.
+
+הוא משלב פיתוח סוכני AI אוטונומיים (LangGraph), מערכות RAG ויישומי Full-Stack (כמו DataMap, EmotionFlow ו-OpenBars) עם ניסיון פיקודי עשיר מ-400+ ימי מילואים ביחידת חושן-מבא וניסיון ביטחוני ברפאל ואלביט דרך Comm-IT.
+
+ליצירת קשר: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`
+      : `Netanel (Nati) Birhauz is an AI Software Engineer and Full-Stack Developer from Netanya who has been coding since age 15 and is currently completing his M.Sc. in Software Engineering (A.I. Focus) at Azrieli College of Engineering.
+
+He pairs hands-on LangGraph agent, RAG, and Full-Stack builds (DataMap, EmotionFlow, OpenBars) with proven operational leadership from 400+ wartime reserve days in IDF Unit Hoshen-MABA and defense integration work at Comm-IT (REFAEL & Elbit).
+
+Contact: nati4455@gmail.com | https://www.linkedin.com/in/nati-birhauz-296724159/`;
   }
 
-  // 18. Intelligent contextual fallback (Hebrew or English)
+  // 21. Hobbies & Personality
+  if (/hobb|cook|gaming|תחביב|בישול|גיימינג|אופי/.test(eq)) {
+    return isHebrew
+      ? `מחוץ לעולם הקוד, נתי הוא גיימר נלהב (PC ו-PlayStation) ואוהב מאוד בישול וקולינריה — במיוחד פיתוח מתכונים מקוריים משלו. בצוות הוא חברותי, אנרגטי ומנהיג טבעי.`
+      : `Outside of coding, Nati is an avid PC and PlayStation gamer and loves culinary arts, developing his own original gourmet recipes. He brings warm, high-energy leadership to engineering teams.`;
+  }
+
+  // 22. Contextual RAG Fallback
   const doc = retrievedDocs[0];
   if (doc) {
-    if (isHebrew) {
-      return `בשמחה! אשמח לספר לך על כך:
-
-${doc.textHe}
-
-אם תרצה שארחיב על נושא מסוים, על פרויקט ספציפי או על הניסיון המקצועי של נתי, אני כאן בשבילך. תוכל גם לפנות לנתי ישירות במייל nati4455@gmail.com או בטלפון 054-6350098.`;
-    }
-    return `Glad you asked! Here is the relevant context:
-
-${doc.textEn}
-
-Feel free to ask for more details on any specific topic, or reach out to Nati directly at nati4455@gmail.com or 054-6350098.`;
+    return isHebrew
+      ? `${doc.textHe}\n\nאם תרצה שארחיב על פרויקט מסוים או על הניסיון של נתי, פשוט תשאל — או פנה אליו ישירות ב-nati4455@gmail.com.`
+      : `${doc.textEn}\n\nHappy to go deeper on any project or topic — or you can reach Nati directly at nati4455@gmail.com.`;
   }
 
-  // 19. Default friendly human response
-  if (isHebrew) {
-    return `היי! אני Nati-Bot, העוזר האישי של נתנאל (נתי) בירהאוז. אוכל לספר לך על הסטאק הטכנולוגי שלו ב-AI, פרויקטים כמו DataMap ו-EmotionFlow, השירות הצבאי שלו כראש צוות תקשורת, או דרכי יצירת קשר (nati4455@gmail.com). על מה תרצה שנדבר?`;
-  }
-  return `Hello! I am Nati-Bot, Netanel Birhauz's portfolio assistant. I can tell you about his AI tech stack, projects like DataMap and EmotionFlow, his engineering and military background, or how to contact him directly at nati4455@gmail.com. What would you like to explore?`;
+  return isHebrew
+    ? `היי! אני Nati-Bot. אפשר לשאול אותי על יכולות ה-AI וה-Full-Stack של נתי, פרויקטים כמו DataMap ו-OpenBars, ההשכלה והניסיון הצבאי שלו, או איך ליצור קשר (nati4455@gmail.com).`
+    : `Hey! I'm Nati-Bot. Ask me about Nati's AI & Full-Stack skills, projects like DataMap and OpenBars, his education and leadership background, or how to contact him (nati4455@gmail.com).`;
 }
 
 function streamLocalResponse(text: string): Response {
-  // Strip any accidental asterisks from the output to guarantee clean human tone
-  const cleanedText = text.replace(/\*\*/g, '').replace(/\*/g, '');
+  const cleanedText = text.replace(/\*\*/g, "").replace(/\*/g, "");
   const encoder = new TextEncoder();
   const words = cleanedText.split(/(\s+)/);
   let index = 0;
@@ -513,12 +415,12 @@ function streamLocalResponse(text: string): Response {
   const stream = new ReadableStream({
     async pull(controller) {
       if (index >= words.length) {
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
         return;
       }
-      const chunkWords = words.slice(index, index + 3).join('');
-      index += 3;
+      const chunkWords = words.slice(index, index + 4).join("");
+      index += 4;
       const payload = JSON.stringify({
         choices: [{ delta: { content: chunkWords }, finish_reason: null }],
       });
@@ -528,9 +430,9 @@ function streamLocalResponse(text: string): Response {
 
   return new Response(stream, {
     headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
     },
   });
 }
@@ -538,42 +440,37 @@ function streamLocalResponse(text: string): Response {
 function createOpenAISanitizerTransformer() {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  let lineBuffer = '';
+  let lineBuffer = "";
 
   return new TransformStream({
     transform(chunk, controller) {
       lineBuffer += decoder.decode(chunk, { stream: true });
-      const lines = lineBuffer.split('\n');
-      lineBuffer = lines.pop() ?? '';
+      const lines = lineBuffer.split("\n");
+      lineBuffer = lines.pop() ?? "";
 
       for (const rawLine of lines) {
         const line = rawLine.trim();
-        if (!line.startsWith('data:')) {
-          if (line) controller.enqueue(encoder.encode(line + '\n'));
-          continue;
-        }
-        const data = line.replace(/^data:\s*/, '').trim();
-        if (data === '[DONE]') {
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        if (!line.startsWith("data:")) continue;
+        const data = line.replace(/^data:\s*/, "").trim();
+        if (data === "[DONE]") {
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           continue;
         }
         try {
           const parsed = JSON.parse(data);
           let content = parsed?.choices?.[0]?.delta?.content;
           if (content) {
-            content = content.replace(/\*\*/g, '').replace(/\*/g, '');
+            content = content.replace(/\*\*/g, "").replace(/\*/g, "");
             parsed.choices[0].delta.content = content;
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(parsed)}\n\n`));
-          } else {
-            controller.enqueue(encoder.encode(`data: ${data}\n\n`));
           }
         } catch {
-          controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+          // ignore partial chunks
         }
       }
     },
     flush(controller) {
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
     },
   });
 }
@@ -581,72 +478,87 @@ function createOpenAISanitizerTransformer() {
 function createGeminiToOpenAITransformer() {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  let lineBuffer = '';
+  let lineBuffer = "";
 
   return new TransformStream({
     transform(chunk, controller) {
       lineBuffer += decoder.decode(chunk, { stream: true });
-      const lines = lineBuffer.split('\n');
-      lineBuffer = lines.pop() ?? '';
+      const lines = lineBuffer.split("\n");
+      lineBuffer = lines.pop() ?? "";
 
       for (const rawLine of lines) {
         const line = rawLine.trim();
-        if (!line.startsWith('data:')) continue;
-        const data = line.replace(/^data:\s*/, '').trim();
-        if (!data || data === '[DONE]') continue;
+        if (!line.startsWith("data:")) continue;
+        const data = line.replace(/^data:\s*/, "").trim();
+        if (!data || data === "[DONE]") continue;
         try {
           const parsed = JSON.parse(data);
           let content = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (content) {
-            // Strip markdown asterisks to guarantee human conversational tone
-            content = content.replace(/\*\*/g, '').replace(/\*/g, '');
+            content = content.replace(/\*\*/g, "").replace(/\*/g, "");
             const openAIChunk = JSON.stringify({
               choices: [{ delta: { content }, finish_reason: null }],
             });
             controller.enqueue(encoder.encode(`data: ${openAIChunk}\n\n`));
           }
         } catch {
-          // Line was incomplete or malformed; buffered for next chunk
+          // wait for full line
         }
       }
     },
     flush(controller) {
-      if (lineBuffer.trim().startsWith('data:')) {
-        const data = lineBuffer.trim().replace(/^data:\s*/, '').trim();
-        try {
-          const parsed = JSON.parse(data);
-          let content = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (content) {
-            content = content.replace(/\*\*/g, '').replace(/\*/g, '');
-            const openAIChunk = JSON.stringify({
-              choices: [{ delta: { content }, finish_reason: null }],
-            });
-            controller.enqueue(encoder.encode(`data: ${openAIChunk}\n\n`));
-          }
-        } catch {
-          // ignore parse errors
-        }
-      }
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
     },
   });
+}
+
+function pruneRateLimitMap(now: number) {
+  if (RATE_LIMIT_MAP.size < 400) return;
+  for (const [key, timestamps] of RATE_LIMIT_MAP.entries()) {
+    const valid = timestamps.filter((ts) => ts > now - WINDOW_MS);
+    if (valid.length === 0) RATE_LIMIT_MAP.delete(key);
+    else RATE_LIMIT_MAP.set(key, valid);
+  }
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const messages: Message[] = body.messages || [];
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-    const query = lastUser?.content || '';
+    const rawMessages: unknown = body?.messages;
+    const messages: Message[] = Array.isArray(rawMessages)
+      ? rawMessages
+          .filter(
+            (m): m is Message =>
+              Boolean(m) &&
+              typeof m === "object" &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string"
+          )
+          .slice(-MAX_HISTORY_MESSAGES)
+          .map((m) => ({
+            role: m.role,
+            content: m.content.slice(0, MAX_CHAR_PER_MESSAGE),
+          }))
+      : [];
 
-    // Rate limiting per IP
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'local';
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const query = lastUser?.content || "";
+
+    // Bounded IP rate limiting
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
     const now = Date.now();
+    pruneRateLimitMap(now);
     const recent = (RATE_LIMIT_MAP.get(ip) || []).filter((ts) => ts > now - WINDOW_MS);
     if (recent.length >= MAX_MSGS) {
       return new Response(
-        JSON.stringify({ error: 'rate_limited', msg: 'Too many requests from your IP. Try again later.' }),
-        { status: 429, headers: { 'Content-Type': 'application/json' } }
+        JSON.stringify({
+          error: "rate_limited",
+          msg: "Too many requests from your IP. Try again later.",
+        }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
       );
     }
     recent.push(now);
@@ -656,43 +568,38 @@ export async function POST(req: Request) {
     const isHebrew = /[\u0590-\u05FF]/.test(query);
     const contextText = retrieved
       .map((r) => `- ${r.title}: ${isHebrew ? r.textHe : r.textEn}`)
-      .join('\n');
-    const systemPrompt = `${SYSTEM_PROMPT}\n\nContext:\n${contextText}`;
+      .join("\n");
+    const systemPrompt = `${SYSTEM_PROMPT}\n\nRetrieved Context:\n${contextText}`;
 
     const GEMINI_KEY = process.env.GEMINI_API_KEY;
     const OPENAI_KEY = process.env.OPENAI_API_KEY;
 
-    // --- Tier 1 & 2: Google Gemini with Cascading Model Fallback ---
+    // Tier 1 & 2: Google Gemini (up-to-date fast models)
     if (GEMINI_KEY) {
-      const geminiContents = messages
-        .filter((m) => m.role !== 'system')
-        .map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        }));
+      const geminiContents = messages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }],
+      }));
 
       const requestPayload = {
-        contents: geminiContents.length > 0 ? geminiContents : [{ role: 'user', parts: [{ text: query || 'Hello' }] }],
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        generationConfig: {
-          maxOutputTokens: 2048,
-          temperature: 0.7,
-        },
+        contents:
+          geminiContents.length > 0
+            ? geminiContents
+            : [{ role: "user", parts: [{ text: query || "Hello" }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: { maxOutputTokens: 1024, temperature: 0.65 },
       };
 
-      const modelsToTry = ['gemini-2.0-flash', 'gemini-1.5-flash'];
-
+      const modelsToTry = ["gemini-2.5-flash", "gemini-2.0-flash"];
       for (const model of modelsToTry) {
         try {
           const geminiRes = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${GEMINI_KEY}`,
             {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
               body: JSON.stringify(requestPayload),
-              signal: AbortSignal.timeout(8000),
+              signal: AbortSignal.any([req.signal, AbortSignal.timeout(9000)]),
             }
           );
 
@@ -701,28 +608,30 @@ export async function POST(req: Request) {
             geminiRes.body.pipeThrough(transformed);
             return new Response(transformed.readable, {
               headers: {
-                'Content-Type': 'text/event-stream',
-                'Cache-Control': 'no-cache',
-                Connection: 'keep-alive',
+                "Content-Type": "text/event-stream",
+                "Cache-Control": "no-cache",
+                Connection: "keep-alive",
               },
             });
           }
-          console.warn(`Gemini model ${model} failed with status:`, geminiRes.status);
-        } catch (err: any) {
-          console.warn(`Gemini model ${model} fetch error:`, err?.message || err);
+        } catch {
+          // cascade to next model
         }
       }
     }
 
-    // --- Tier 3: OpenAI Fallback with Real-Time Asterisk Sanitization ---
+    // Tier 3: OpenAI Fallback
     if (OPENAI_KEY) {
       try {
-        const outMessages: Message[] = [{ role: 'system', content: systemPrompt }, ...messages];
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${OPENAI_KEY}` },
-          body: JSON.stringify({ model: 'gpt-4o-mini', messages: outMessages, stream: true }),
-          signal: AbortSignal.timeout(8000),
+        const outMessages: Message[] = [{ role: "system", content: systemPrompt }, ...messages];
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${OPENAI_KEY}`,
+          },
+          body: JSON.stringify({ model: "gpt-4o-mini", messages: outMessages, stream: true }),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(9000)]),
         });
 
         if (res.ok && res.body) {
@@ -730,30 +639,26 @@ export async function POST(req: Request) {
           res.body.pipeThrough(transformed);
           return new Response(transformed.readable, {
             headers: {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-cache',
-              Connection: 'keep-alive',
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-cache",
+              Connection: "keep-alive",
             },
           });
         }
-        console.warn('OpenAI failed with status:', res.status);
-      } catch (err: any) {
-        console.warn('OpenAI fetch error:', err?.message || err);
+      } catch {
+        // fall through to grounded local responder
       }
     }
 
-    // --- Tier 4: Intelligent Grounded Local Streamer (Guaranteed 100% Uptime, zero asterisks, warm human tone) ---
-    const localAnswer = generateLocalAnswer(query, retrieved);
+    // Tier 4: Context-aware Grounded Local Streamer (100% uptime)
+    const localAnswer = generateLocalAnswer(query, messages, retrieved);
     return streamLocalResponse(localAnswer);
-
-  } catch (err: any) {
-    const isHebrew = /[\u0590-\u05FF]/.test(req.headers.get('referer') || '');
-    const fallbackAnswer = isHebrew
-      ? 'היי! אני Nati-Bot, העוזר של נתי בירהאוז. אם תרצה לשאול על הפרויקטים שלו או ליצור איתו קשר, תוכל לכתוב לו ישירות למייל nati4455@gmail.com או בטלפון 054-6350098.'
-      : 'Hello! I am Nati-Bot, Netanel Birhauz\'s assistant. If you would like to discuss technical projects or get in touch with Nati, you can reach him directly at nati4455@gmail.com or 054-6350098.';
-    return streamLocalResponse(fallbackAnswer);
+  } catch {
+    return streamLocalResponse(
+      "Hello! I am Nati-Bot, Netanel Birhauz's assistant. Feel free to ask about his AI projects or reach him at nati4455@gmail.com."
+    );
   }
 }
 
-export const runtime = 'edge';
+export const runtime = "edge";
 export const maxDuration = 30;

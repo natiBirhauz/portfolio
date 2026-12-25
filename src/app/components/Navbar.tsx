@@ -3,6 +3,57 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../context/LangContext";
+import {
+  CanvasTelemetrySnapshot,
+  getCanvasTelemetry,
+  subscribeCanvasTelemetry,
+} from "../lib/canvasTelemetry";
+
+function LiveFpsBadge() {
+  const [telemetry, setTelemetry] = useState<CanvasTelemetrySnapshot>(() => getCanvasTelemetry());
+
+  useEffect(() => {
+    return subscribeCanvasTelemetry(setTelemetry);
+  }, []);
+
+  const dotColor = telemetry.paused
+    ? "bg-zinc-500"
+    : telemetry.fps >= 48
+    ? "bg-emerald-400"
+    : telemetry.fps >= 28
+    ? "bg-amber-400"
+    : "bg-red-400";
+
+  const textColor = telemetry.paused
+    ? "text-zinc-500"
+    : telemetry.fps >= 48
+    ? "text-emerald-400"
+    : telemetry.fps >= 28
+    ? "text-amber-400"
+    : "text-red-400";
+
+  return (
+    <div
+      dir="ltr"
+      title={
+        telemetry.paused
+          ? "Background animation paused"
+          : `${telemetry.fps} FPS • ${telemetry.polygonCount} polygons`
+      }
+      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-950/60 px-2.5 py-1 font-mono text-[10px] leading-none text-zinc-400 select-none"
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+      <span className={`font-semibold tabular-nums ${textColor}`}>
+        {telemetry.paused ? "PAUSED" : `${telemetry.fps} FPS`}
+      </span>
+      {telemetry.polygonCount > 0 && !telemetry.paused && (
+        <span className="hidden lg:inline text-zinc-500 tabular-nums">
+          · {telemetry.polygonCount}P
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -25,18 +76,18 @@ export default function Navbar() {
     { href: "#contact", label: t.nav.contact },
   ];
 
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string, isMobile = false) => {
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+    isMobile = false
+  ) => {
     e.preventDefault();
-    if (isMobile) {
-      setMobileMenuOpen(false);
-    }
+    if (isMobile) setMobileMenuOpen(false);
     const targetId = href.replace("#", "");
     const targetEl = document.getElementById(targetId);
     if (targetEl) {
       if (isMobile) {
-        setTimeout(() => {
-          targetEl.scrollIntoView({ behavior: "smooth" });
-        }, 60);
+        setTimeout(() => targetEl.scrollIntoView({ behavior: "smooth" }), 60);
       } else {
         targetEl.scrollIntoView({ behavior: "smooth" });
       }
@@ -49,33 +100,38 @@ export default function Navbar() {
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "border-b border-white/10 bg-black/65 backdrop-blur-xl backdrop-saturate-150 py-2.5"
-          : "border-b border-transparent bg-transparent py-4"
+          ? "border-b border-white/10 bg-black/75 backdrop-blur-md py-2.5"
+          : "border-b border-transparent bg-transparent py-3.5"
       }`}
     >
       <nav
         aria-label="Main Navigation"
-        className="mx-auto flex h-11 w-full max-w-6xl items-center justify-between px-5 sm:px-8"
+        className="mx-auto flex h-11 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-8"
       >
-        {/* Left: Monogram / Brand */}
-        <a
-          href="#about"
-          className="group flex items-center gap-2.5 transition-opacity hover:opacity-80"
-        >
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 font-mono text-xs font-bold text-emerald-400 shadow-sm transition-transform duration-200 group-hover:scale-105">
-            NB
-            <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+        {/* Left: Monogram / Brand + Compact Inline FPS Text */}
+        <div className="flex items-center gap-2.5">
+          <a
+            href="#about"
+            onClick={(e) => handleNavClick(e, "#about")}
+            className="group flex items-center gap-2 transition-opacity hover:opacity-85"
+          >
+            <div className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 font-mono text-xs font-bold text-emerald-400 shadow-sm transition-transform duration-200 group-hover:scale-105">
+              NB
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+            </div>
+            <span className="hidden font-mono text-xs font-medium tracking-tight text-zinc-200 sm:inline-block">
+              Nati Birhauz <span className="text-zinc-500">• AI/SWE</span>
             </span>
-          </div>
-          <span className="hidden font-mono text-xs font-medium tracking-tight text-zinc-300 sm:inline-block">
-            Nati Birhauz <span className="text-zinc-500">• AI/SWE</span>
-          </span>
-        </a>
+          </a>
+
+          <LiveFpsBadge />
+        </div>
 
         {/* Center: Desktop Nav Pill Container */}
-        <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-zinc-950/70 p-1 backdrop-blur-md md:flex">
+        <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-zinc-950/75 p-1 backdrop-blur-md md:flex">
           {navLinks.map(({ href, label }) => (
             <li key={href}>
               <a
@@ -90,14 +146,13 @@ export default function Navbar() {
         </ul>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-2.5">
-          {/* GitHub Button */}
+        <div className="flex items-center gap-2">
           <a
             href="https://github.com/natibirhauz"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label="GitHub Profile"
-            className="group hidden h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors duration-150 hover:border-white/20 hover:bg-white/[0.08] hover:text-white sm:inline-flex"
+            className="group hidden h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-300 transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08] hover:text-white sm:inline-flex"
           >
             <svg
               aria-hidden="true"
@@ -111,21 +166,23 @@ export default function Navbar() {
 
           {/* Language Toggle Pill */}
           <button
+            type="button"
             onClick={toggleLang}
             title={lang === "en" ? "עבור לעברית" : "Switch to English"}
-            className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 font-mono text-xs font-semibold text-zinc-300 transition-all duration-150 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 font-mono text-xs font-semibold text-zinc-200 transition-all duration-150 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 cursor-pointer"
           >
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span>{lang === "en" ? "HE" : "EN"}</span>
+            <span>{lang === "en" ? "עב" : "EN"}</span>
           </button>
 
           {/* Mobile Menu Trigger */}
           <div className="md:hidden">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle menu"
-              className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-zinc-400 hover:text-white"
+              aria-expanded={mobileMenuOpen}
+              className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -140,14 +197,14 @@ export default function Navbar() {
               >
                 {mobileMenuOpen ? (
                   <>
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
                   </>
                 ) : (
                   <>
-                    <line x1="4" y1="6" x2="20" y2="6"></line>
-                    <line x1="4" y1="12" x2="20" y2="12"></line>
-                    <line x1="4" y1="18" x2="20" y2="18"></line>
+                    <line x1="4" y1="6" x2="20" y2="6" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="18" x2="20" y2="18" />
                   </>
                 )}
               </svg>
@@ -163,28 +220,34 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="border-b border-white/10 bg-black/90 px-6 py-4 backdrop-blur-2xl md:hidden"
+            className="overflow-hidden border-b border-white/10 bg-zinc-950/95 px-5 py-4 backdrop-blur-md md:hidden"
           >
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-1.5">
               {navLinks.map(({ href, label }) => (
                 <li key={href}>
                   <a
                     href={href}
                     onClick={(e) => handleNavClick(e, href, true)}
-                    className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 touch-manipulation cursor-pointer select-none active:bg-white/10 active:text-white md:hover:bg-white/10 md:hover:text-white"
+                    className="block rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-200 transition-colors active:bg-white/10 hover:bg-white/10 hover:text-white cursor-pointer"
                   >
                     {label}
                   </a>
                 </li>
               ))}
-              <li className="pt-2 border-t border-white/10 flex items-center justify-between">
+              <li className="mt-2 pt-2.5 border-t border-white/10 flex items-center justify-between px-3.5">
                 <a
                   href="https://github.com/natibirhauz"
                   target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-mono text-zinc-400 hover:text-white"
+                  rel="noopener noreferrer"
+                  className="text-xs font-mono text-zinc-400 hover:text-emerald-300"
                 >
-                  GitHub: natibirhauz
+                  github.com/natibirhauz ↗
+                </a>
+                <a
+                  href="mailto:nati4455@gmail.com"
+                  className="text-xs font-mono text-zinc-400 hover:text-emerald-300"
+                >
+                  Email ↗
                 </a>
               </li>
             </ul>

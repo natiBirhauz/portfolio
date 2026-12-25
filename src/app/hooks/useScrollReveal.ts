@@ -4,17 +4,13 @@ import { useEffect, useRef, useState } from "react";
 
 interface Options {
   threshold?: number;
+  once?: boolean;
 }
 
-/**
- * Returns a ref and a `visible` boolean.
- * visible = true  → element is inside the viewport
- * visible = false → element is outside (animates back out)
- */
 export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
   options: Options = {}
 ) {
-  const { threshold = 0.1 } = options;
+  const { threshold = 0.08, once = true } = options;
   const ref = useRef<T>(null);
   const [visible, setVisible] = useState(false);
 
@@ -24,14 +20,19 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setVisible(entry.isIntersecting);
+        if (entry.isIntersecting) {
+          setVisible(true);
+          if (once) observer.unobserve(el);
+        } else if (!once) {
+          setVisible(false);
+        }
       },
       { threshold }
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [threshold]);
+  }, [threshold, once]);
 
   return { ref, visible };
 }

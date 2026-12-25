@@ -8,9 +8,13 @@
   --muted: #18181b;
   --muted-foreground: #a1a1aa;
   --border: rgba(255, 255, 255, 0.12);
-  --accent-emerald: #10b981;
-  --accent-teal: #14b8a6;
-  --accent-cyan: #06b6d4;
+
+  /* Live Dynamic Accent Variables (synced with LowPolyCanvas palette & Dynamic Flow) */
+  --accent: rgb(16, 185, 129);
+  --accent-2: rgb(20, 184, 166);
+  --accent-light: rgb(110, 231, 183);
+  --accent-rgb: 16, 185, 129;
+  --accent-2-rgb: 20, 184, 166;
 }
 
 @theme inline {
@@ -42,6 +46,43 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: clip;
+}
+
+/* Dynamic Accent Helpers */
+.accent-text {
+  color: var(--accent-light);
+  transition: color 350ms ease;
+}
+
+.accent-dot {
+  background-color: var(--accent);
+  transition: background-color 350ms ease;
+}
+
+.accent-halo {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2), var(--accent-light));
+  transition: background 400ms ease;
+}
+
+.accent-divider {
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.45), transparent);
+}
+
+.accent-chip-active {
+  background-color: var(--accent);
+  border-color: var(--accent-light);
+  color: #09090b;
+}
+
+.accent-surface {
+  background-color: rgba(var(--accent-rgb), 0.12);
+  border-color: rgba(var(--accent-rgb), 0.38);
+  color: var(--accent-light);
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease;
+}
+
+.accent-hover-border:hover {
+  border-color: rgba(var(--accent-rgb), 0.48) !important;
 }
 
 /* CanvasUI Landing Rails */
@@ -147,5 +188,5 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(var(--accent-rgb), 0.55);
 }

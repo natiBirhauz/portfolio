@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useLang } from "../../context/LangContext";
 
@@ -16,7 +16,6 @@ function renderFormattedText(raw: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (!part) return null;
     if (part.startsWith("http://") || part.startsWith("https://")) {
-      // Strip trailing punctuation from URL if present
       const match = part.match(/^(.*?)([.,;:!?]+)?$/);
       const url = match?.[1] || part;
       const trail = match?.[2] || "";
@@ -27,7 +26,7 @@ function renderFormattedText(raw: string): React.ReactNode {
             target="_blank"
             rel="noopener noreferrer"
             dir="ltr"
-            className="inline-block underline decoration-emerald-400/50 underline-offset-2 text-emerald-300 hover:text-emerald-200 transition-colors break-all"
+            className="inline-block underline underline-offset-2 accent-text hover:opacity-80 transition-opacity break-all"
           >
             {url}
           </a>
@@ -41,7 +40,7 @@ function renderFormattedText(raw: string): React.ReactNode {
           key={idx}
           href={`mailto:${part}`}
           dir="ltr"
-          className="inline-block underline decoration-emerald-400/50 underline-offset-2 text-emerald-300 hover:text-emerald-200 transition-colors"
+          className="inline-block underline underline-offset-2 accent-text hover:opacity-80 transition-opacity"
         >
           {part}
         </a>
@@ -49,6 +48,28 @@ function renderFormattedText(raw: string): React.ReactNode {
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
+}
+
+function getSmartFollowUps(lastAssistantText: string, isHe: boolean): string[] {
+  const lower = lastAssistantText.toLowerCase();
+  if (lower.includes("datamap")) {
+    return isHe
+      ? ["ספר גם על EmotionFlow", "מה הניסיון הצבאי של נתי?", "איך ליצור קשר?"]
+      : ["Tell me about EmotionFlow", "What is Nati's military leadership background?", "How can I contact Nati?"];
+  }
+  if (lower.includes("emotionflow") || lower.includes("openbars")) {
+    return isHe
+      ? ["איך נבנה DataMap?", "מה ההשכלה של נתי?", "למה לגייס את נתי?"]
+      : ["How was DataMap built?", "Tell me about Nati's education", "Why hire Nati?"];
+  }
+  if (lower.includes("nati4455@gmail.com") || lower.includes("linkedin")) {
+    return isHe
+      ? ["ספר על הפרויקטים הבולטים", "איך נבנה האתר הזה?"]
+      : ["Show me Nati's flagship projects", "How was this portfolio built?"];
+  }
+  return isHe
+    ? ["ספר על OpenBars", "איך נבנה האתר הזה?", "איך ליצור קשר עם נתי?"]
+    : ["Tell me about OpenBars", "How was this portfolio built?", "How can I reach Nati?"];
 }
 
 export default function ChatAgent() {
@@ -64,28 +85,37 @@ export default function ChatAgent() {
 
   const scrollToBottom = () => {
     const el = messagesContainerRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (el) el.scrollTop = el.scrollHeight;
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages.length]);
 
-  const quickPrompts = isHe
-    ? [
-        "מה היכולות העיקריות של נתי?",
-        "ספר על הניסיון שלו ב-AI ו-LangGraph",
-        "איך נבנה DataMap ומה תפקיד ה-RAG?",
-        "איך ליצור קשר עם נתי?",
-      ]
-    : [
-        "What are Nati's core AI & Full-Stack skills?",
-        "Tell me about Nati's background & experience",
-        "How was DataMap built and what role does RAG play?",
-        "How can I contact Nati?",
-      ];
+  const initialPrompts = useMemo(
+    () =>
+      isHe
+        ? [
+            "מה היכולות העיקריות של נתי?",
+            "ספר על הניסיון שלו ב-AI ו-LangGraph",
+            "איך נבנה DataMap ומה תפקיד ה-RAG?",
+            "איך ליצור קשר עם נתי?",
+          ]
+        : [
+            "What are Nati's core AI & Full-Stack skills?",
+            "Tell me about Nati's background & experience",
+            "How was DataMap built and what role does RAG play?",
+            "How can I contact Nati?",
+          ],
+    [isHe]
+  );
+
+  const suggestedPrompts = useMemo(() => {
+    if (messages.length === 0) return initialPrompts;
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant" && m.content);
+    if (!lastAssistant) return initialPrompts;
+    return getSmartFollowUps(lastAssistant.content, isHe);
+  }, [messages, initialPrompts, isHe]);
 
   const [placeholder, setPlaceholder] = useState("");
   useEffect(() => {
@@ -294,7 +324,7 @@ export default function ChatAgent() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3.5">
-            <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-2xl border border-emerald-500/40 bg-zinc-900 shadow-md">
+            <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-2xl border accent-surface bg-zinc-900 shadow-md">
               <Image
                 src="/nati-avatar.webp"
                 alt="Nati-Bot"
@@ -302,14 +332,14 @@ export default function ChatAgent() {
                 height={56}
                 className="h-full w-full object-cover"
               />
-              <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-zinc-950 bg-emerald-500" />
+              <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-zinc-950 accent-dot" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-mono text-base sm:text-lg font-bold text-white tracking-tight">
                   Nati-Bot
                 </h3>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                <span className="rounded-full border accent-surface px-2 py-0.5 font-mono text-[10px]">
                   {isHe ? "עוזר AI" : "AI Copilot"}
                 </span>
               </div>
@@ -332,7 +362,7 @@ export default function ChatAgent() {
               </button>
             )}
             <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-zinc-400">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="inline-block h-1.5 w-1.5 rounded-full accent-dot" />
               <span>{isHe ? "RAG פעיל" : "RAG Active"}</span>
             </div>
           </div>
@@ -345,7 +375,7 @@ export default function ChatAgent() {
         >
           {messages.length === 0 && (
             <div className="m-auto text-center py-8 px-2">
-              <div className="font-mono text-[11px] uppercase tracking-widest text-emerald-400/80">
+              <div className="font-mono text-[11px] uppercase tracking-widest accent-text">
                 {isHe ? "מוכן לשיחה" : "Ready to chat"}
               </div>
               <p className="mt-2 text-sm text-zinc-400 max-w-md mx-auto">
@@ -364,7 +394,7 @@ export default function ChatAgent() {
               transition={{ duration: 0.18 }}
               className={`group max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "ms-auto border border-emerald-500/35 bg-emerald-500/12 text-emerald-50"
+                  ? "ms-auto border accent-surface"
                   : "me-auto border border-white/10 bg-zinc-900/95 text-zinc-200"
               }`}
             >
@@ -373,9 +403,9 @@ export default function ChatAgent() {
                   renderFormattedText(m.content)
                 ) : m.role === "assistant" && loading ? (
                   <div className="flex items-center gap-1.5 py-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce" />
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.15s]" />
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.3s]" />
+                    <span className="h-2 w-2 rounded-full accent-dot animate-bounce" />
+                    <span className="h-2 w-2 rounded-full accent-dot animate-bounce [animation-delay:0.15s]" />
+                    <span className="h-2 w-2 rounded-full accent-dot animate-bounce [animation-delay:0.3s]" />
                   </div>
                 ) : null}
               </div>
@@ -386,7 +416,7 @@ export default function ChatAgent() {
                     <button
                       type="button"
                       onClick={() => copyMessage(m.content, i)}
-                      className="font-mono text-[10px] text-zinc-500 hover:text-emerald-300 transition-colors cursor-pointer"
+                      className="font-mono text-[10px] text-zinc-500 hover:text-white transition-colors cursor-pointer"
                     >
                       {copiedIndex === i
                         ? isHe
@@ -413,23 +443,23 @@ export default function ChatAgent() {
           ))}
         </div>
 
-        {/* Quick Prompts + Input */}
+        {/* Dynamic Context-Aware Quick / Follow-up Prompts + Input */}
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
-            {quickPrompts.map((p) => (
+            {suggestedPrompts.map((p) => (
               <button
                 key={p}
                 type="button"
                 disabled={loading}
                 onClick={() => send(p)}
-                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-300 transition-all hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-200 disabled:opacity-50 cursor-pointer"
+                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-300 transition-all accent-hover-border hover:text-white disabled:opacity-50 cursor-pointer"
               >
                 {p}
               </button>
             ))}
           </div>
 
-          <div className="relative rounded-xl border border-white/12 bg-black/65 p-1.5 transition-all focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/30">
+          <div className="relative rounded-xl border border-white/12 bg-black/65 p-1.5 transition-all focus-within:border-white/30">
             <textarea
               ref={textareaRef}
               rows={2}
@@ -443,11 +473,19 @@ export default function ChatAgent() {
               <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">
                 {isHe ? (
                   <>
-                    לחץ <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">Enter ↵</kbd> לשליחה
+                    לחץ{" "}
+                    <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">
+                      Enter ↵
+                    </kbd>{" "}
+                    לשליחה
                   </>
                 ) : (
                   <>
-                    Press <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">Enter ↵</kbd> to send
+                    Press{" "}
+                    <kbd className="rounded border border-white/15 px-1 py-0.5 text-[9px]">
+                      Enter ↵
+                    </kbd>{" "}
+                    to send
                   </>
                 )}
               </span>
@@ -468,7 +506,7 @@ export default function ChatAgent() {
                   disabled={!input.trim()}
                   className={`ms-auto flex h-8 items-center gap-1.5 rounded-lg px-3.5 font-mono text-xs font-semibold transition-all ${
                     input.trim()
-                      ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 active:scale-95 cursor-pointer"
+                      ? "accent-chip-active shadow-lg hover:opacity-90 active:scale-95 cursor-pointer"
                       : "cursor-not-allowed bg-white/5 text-zinc-500"
                   }`}
                 >

@@ -2,6 +2,14 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { publishCanvasTelemetry } from "../lib/canvasTelemetry";
+import {
+  CanvasPalette,
+  PALETTE_THEMES,
+  applySiteAccent,
+  hslToRgb,
+} from "../lib/themePalettes";
+
+export type { CanvasPalette };
 
 export type CanvasAIMode =
   | "core"      // Classic Low-Poly triangles with dynamic cursor light
@@ -12,14 +20,6 @@ export type CanvasAIMode =
   | "vortex";   // Smooth polar spiral vortex
 
 export type CanvasDensity = "low" | "medium" | "high";
-
-export type CanvasPalette =
-  | "emerald"   // Signature emerald & teal
-  | "cyan"      // Cyber cyan & electric blue
-  | "violet"    // Neon amethyst & magenta
-  | "amber"     // Solar gold & ember
-  | "aurora"    // Dynamic multi-spectrum flow
-  | "mono";     // Architectural silver & obsidian
 
 export interface CanvasEffects {
   glow: boolean;
@@ -59,11 +59,11 @@ interface RainShape {
   vrx: number;
   vry: number;
   vrz: number;
-  kind: 0 | 1 | 2; // 0 = tetra, 1 = octa, 2 = cube
+  kind: 0 | 1 | 2;
   tintAlt: boolean;
 }
 
-interface PaletteSpec {
+interface LiveColorState {
   hueBase: number;
   hueSpread: number;
   satBase: number;
@@ -73,73 +73,14 @@ interface PaletteSpec {
   glowRgb: [number, number, number];
 }
 
-export const PALETTE_SPECS: Record<CanvasPalette, PaletteSpec> = {
-  emerald: {
-    hueBase: 156,
-    hueSpread: 26,
-    satBase: 26,
-    satLightBoost: 46,
-    strokeRgb: [16, 185, 129],
-    altRgb: [56, 189, 248],
-    glowRgb: [16, 185, 129],
-  },
-  cyan: {
-    hueBase: 192,
-    hueSpread: 28,
-    satBase: 32,
-    satLightBoost: 50,
-    strokeRgb: [6, 182, 212],
-    altRgb: [96, 165, 250],
-    glowRgb: [34, 211, 238],
-  },
-  violet: {
-    hueBase: 266,
-    hueSpread: 38,
-    satBase: 34,
-    satLightBoost: 48,
-    strokeRgb: [168, 85, 247],
-    altRgb: [236, 72, 153],
-    glowRgb: [192, 132, 252],
-  },
-  amber: {
-    hueBase: 34,
-    hueSpread: 20,
-    satBase: 36,
-    satLightBoost: 48,
-    strokeRgb: [245, 158, 11],
-    altRgb: [249, 115, 22],
-    glowRgb: [251, 191, 36],
-  },
-  aurora: {
-    hueBase: 158,
-    hueSpread: 115,
-    satBase: 32,
-    satLightBoost: 48,
-    strokeRgb: [20, 184, 166],
-    altRgb: [168, 85, 247],
-    glowRgb: [45, 212, 191],
-  },
-  mono: {
-    hueBase: 215,
-    hueSpread: 10,
-    satBase: 6,
-    satLightBoost: 10,
-    strokeRgb: [212, 212, 216],
-    altRgb: [161, 161, 170],
-    glowRgb: [228, 228, 231],
-  },
-};
-
-// Static unit 3D wireframe polyhedra (replaces heavy Three.js WebGL context)
+// Static unit 3D wireframe polyhedra (zero Three.js / WebGL overhead)
 const POLY_VERTS: Array<Array<[number, number, number]>> = [
-  // Tetrahedron
   [
     [0, 1, 0],
     [-0.94, -0.33, 0.54],
     [0.94, -0.33, 0.54],
     [0, -0.33, -1.08],
   ],
-  // Octahedron
   [
     [0, 1, 0],
     [0, -1, 0],
@@ -148,7 +89,6 @@ const POLY_VERTS: Array<Array<[number, number, number]>> = [
     [0, 0, 1],
     [0, 0, -1],
   ],
-  // Cube
   [
     [-0.7, -0.7, -0.7],
     [0.7, -0.7, -0.7],
@@ -177,9 +117,20 @@ const POLY_EDGES: Array<Array<[number, number]>> = [
   ],
 ];
 
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function lerpHue(a: number, b: number, t: number): number {
+  let diff = ((b - a + 540) % 360) - 180;
+  if (diff < -180) diff += 360;
+  return (a + diff * t + 360) % 360;
+}
+
 interface Props {
   mode?: CanvasAIMode;
   palette?: CanvasPalette;
+  dynamicColors?: boolean;
   density?: CanvasDensity;
   effects?: CanvasEffects;
   wireframeOnly?: boolean;
@@ -193,6 +144,7 @@ interface Props {
 export default function LowPolyCanvas({
   mode = "core",
   palette = "emerald",
+  dynamicColors = false,
   density = "medium",
   effects = {
     glow: false,
@@ -210,12 +162,24 @@ export default function LowPolyCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<CanvasAIMode>(mode);
   const paletteRef = useRef<CanvasPalette>(palette);
+  const dynamicColorsRef = useRef<boolean>(dynamicColors);
   const densityRef = useRef<CanvasDensity>(density);
   const effectsRef = useRef<CanvasEffects>(effects);
   const wireframeRef = useRef<boolean>(wireframeOnly);
   const show3DRainRef = useRef<boolean>(show3DRain);
   const pausedRef = useRef<boolean>(paused);
   const autoEcoCallbackRef = useRef(onAutoEcoTrigger);
+
+  const initSpec = PALETTE_THEMES[palette] ?? PALETTE_THEMES.emerald;
+  const liveColorRef = useRef<LiveColorState>({
+    hueBase: initSpec.hueBase,
+    hueSpread: initSpec.hueSpread,
+    satBase: initSpec.satBase,
+    satLightBoost: initSpec.satLightBoost,
+    strokeRgb: [...initSpec.strokeRgb],
+    altRgb: [...initSpec.altRgb],
+    glowRgb: [...initSpec.glowRgb],
+  });
 
   const mouseRef = useRef({
     x: -1000,
@@ -224,6 +188,12 @@ export default function LowPolyCanvas({
     clickX: -1000,
     clickY: -1000,
     clickTime: 0,
+  });
+
+  const gyroRef = useRef({
+    active: false,
+    nx: 0.5,
+    ny: 0.35,
   });
 
   const pointsRef = useRef<Point[]>([]);
@@ -238,6 +208,10 @@ export default function LowPolyCanvas({
   useEffect(() => {
     paletteRef.current = palette;
   }, [palette]);
+
+  useEffect(() => {
+    dynamicColorsRef.current = dynamicColors;
+  }, [dynamicColors]);
 
   useEffect(() => {
     densityRef.current = density;
@@ -294,7 +268,6 @@ export default function LowPolyCanvas({
       const points: Point[] = [];
       const polygons: PolygonShape[] = [];
 
-      // Capped, hardware-friendly density steps so slow GPUs never choke
       const densityConfig: Record<
         CanvasDensity,
         { stepMult: number; ringCount: number; hexMult: number; maxCols: number; maxRows: number }
@@ -352,7 +325,6 @@ export default function LowPolyCanvas({
           }
         }
 
-        // Clean ring-to-ring triangulation (no overlapping mess)
         const firstRingStart = ringStarts[1];
         const firstRingCount = ringCounts[1];
         for (let a = 0; a < firstRingCount; a++) {
@@ -370,8 +342,8 @@ export default function LowPolyCanvas({
           for (let a = 0; a < outerCount; a++) {
             const o1 = outerStart + a;
             const o2 = outerStart + ((a + 1) % outerCount);
-            const i1 = innerStart + Math.floor((a / outerCount) * innerCount) % innerCount;
-            const i2 = innerStart + Math.floor(((a + 1) / outerCount) * innerCount) % innerCount;
+            const i1 = innerStart + (Math.floor((a / outerCount) * innerCount) % innerCount);
+            const i2 = innerStart + (Math.floor(((a + 1) / outerCount) * innerCount) % innerCount);
             polygons.push({ indices: [o1, o2, i1], colorSeed: (a % 8) / 8 });
             if (i1 !== i2) {
               polygons.push({ indices: [o2, i2, i1], colorSeed: ((a + 3) % 8) / 8 });
@@ -423,7 +395,6 @@ export default function LowPolyCanvas({
           }
         }
       } else {
-        // Low-Poly Delaunay Jitter (Core, Shards, Neural, Quantum)
         const baseStep = curMode === "shards" ? 105 : 128;
         const stepSize = Math.max(64, baseStep * cfg.stepMult);
         const cols = Math.min(cfg.maxCols, Math.max(6, Math.floor(width / stepSize)));
@@ -486,14 +457,12 @@ export default function LowPolyCanvas({
     [initRain]
   );
 
-  // Re-init geometry whenever mode, density, or resetSignal changes
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     initGeometry(canvas.width, canvas.height);
   }, [mode, density, resetSignal, initGeometry]);
 
-  // Main optimized render lifecycle
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -531,16 +500,29 @@ export default function LowPolyCanvas({
       mouseRef.current.clickTime = performance.now();
     };
 
+    // Mobile gyroscope light parallax (gracefully no-ops on desktop)
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      if (e.gamma === null || e.beta === null) return;
+      const nx = Math.min(1, Math.max(0, (e.gamma + 40) / 80));
+      const ny = Math.min(1, Math.max(0, (e.beta - 10) / 70));
+      gyroRef.current.nx = nx;
+      gyroRef.current.ny = ny;
+      gyroRef.current.active = true;
+    };
+
     window.addEventListener("resize", handleResize, { passive: true });
     if (interactive) {
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
       window.addEventListener("pointerleave", handlePointerLeave, { passive: true });
       window.addEventListener("click", handleClick, { passive: true });
+      window.addEventListener("deviceorientation", handleOrientation, { passive: true });
     }
 
     let lastTime = performance.now();
     let frameCount = 0;
     let lastFpsUpdate = lastTime;
+    let lastAccentSync = lastTime;
+    let dynamicHue = liveColorRef.current.hueBase;
     let lowFpsStreak = 0;
     let autoEcoNotified = false;
     let hidden = document.visibilityState === "hidden";
@@ -555,10 +537,14 @@ export default function LowPolyCanvas({
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    const draw3DWireframeRain = (dt: number, spec: PaletteSpec, isPaused: boolean) => {
+    const draw3DWireframeRain = (dt: number, colorState: LiveColorState, isPaused: boolean) => {
       const shapes = rainRef.current;
-      const [r1, g1, b1] = spec.strokeRgb;
-      const [r2, g2, b2] = spec.altRgb;
+      const r1 = colorState.strokeRgb[0] | 0;
+      const g1 = colorState.strokeRgb[1] | 0;
+      const b1 = colorState.strokeRgb[2] | 0;
+      const r2 = colorState.altRgb[0] | 0;
+      const g2 = colorState.altRgb[1] | 0;
+      const b2 = colorState.altRgb[2] | 0;
 
       ctx.lineWidth = 1;
       for (let i = 0; i < shapes.length; i++) {
@@ -592,16 +578,12 @@ export default function LowPolyCanvas({
 
         for (let v = 0; v < verts.length; v++) {
           const [vx, vy, vz] = verts[v];
-          // Rotate X
           const y1 = vy * cosX - vz * sinX;
           const z1 = vy * sinX + vz * cosX;
-          // Rotate Y
           const x2 = vx * cosY + z1 * sinY;
           const z2 = -vx * sinY + z1 * cosY;
-          // Rotate Z
           const x3 = x2 * cosZ - y1 * sinZ;
           const y3 = x2 * sinZ + y1 * cosZ;
-          // Perspective
           const pScale = 3.2 / (3.2 + z2 * 0.45);
           projX[v] = s.x + x3 * scale * pScale;
           projY[v] = s.y + y3 * scale * pScale;
@@ -623,7 +605,6 @@ export default function LowPolyCanvas({
 
     const render = (time: number) => {
       rafRef.current = requestAnimationFrame(render);
-
       if (hidden) return;
 
       const isPaused = pausedRef.current;
@@ -631,7 +612,7 @@ export default function LowPolyCanvas({
       lastTime = time;
       frameCount++;
 
-      // Telemetry publish (no full-page React re-render!)
+      // 1. Telemetry & Auto-Eco Governor
       if (time - lastFpsUpdate >= 1000) {
         const measuredFps = isPaused ? 0 : frameCount;
         publishCanvasTelemetry({
@@ -642,7 +623,6 @@ export default function LowPolyCanvas({
           ecoActive: densityRef.current === "low",
         });
 
-        // Smart FPS Governor: auto-step down to Eco if sustained < 26 FPS
         if (!isPaused && densityRef.current !== "low" && !autoEcoNotified) {
           if (measuredFps > 0 && measuredFps < 26) {
             lowFpsStreak++;
@@ -659,9 +639,51 @@ export default function LowPolyCanvas({
         lastFpsUpdate = time;
       }
 
-      const curMode = modeRef.current;
+      // 2. Smooth Liquid Color Morphing & Dynamic Color Flow
+      const lc = liveColorRef.current;
+      const isDynamicFlow = dynamicColorsRef.current;
       const curPalette = paletteRef.current;
-      const spec = PALETTE_SPECS[curPalette] || PALETTE_SPECS.emerald;
+      const targetSpec = PALETTE_THEMES[curPalette] ?? PALETTE_THEMES.emerald;
+      const morphT = Math.min(1, dt * 4.2);
+
+      if (isDynamicFlow) {
+        if (!isPaused) {
+          dynamicHue = (dynamicHue + dt * 14) % 360; // ~25s full smooth spectrum cycle
+        }
+        const primaryRgb = hslToRgb(dynamicHue, 74, 52);
+        const secondaryRgb = hslToRgb((dynamicHue + 46) % 360, 76, 56);
+        lc.hueBase = lerpHue(lc.hueBase, dynamicHue, morphT);
+        lc.hueSpread = lerp(lc.hueSpread, 42, morphT);
+        lc.satBase = lerp(lc.satBase, 32, morphT);
+        lc.satLightBoost = lerp(lc.satLightBoost, 48, morphT);
+        for (let c = 0; c < 3; c++) {
+          lc.strokeRgb[c] = lerp(lc.strokeRgb[c], primaryRgb[c], morphT);
+          lc.altRgb[c] = lerp(lc.altRgb[c], secondaryRgb[c], morphT);
+          lc.glowRgb[c] = lerp(lc.glowRgb[c], primaryRgb[c], morphT);
+        }
+
+        // Sync live CSS --accent variables smoothly (~6Hz, lightweight!)
+        if (!isPaused && time - lastAccentSync >= 160) {
+          applySiteAccent(
+            [lc.strokeRgb[0] | 0, lc.strokeRgb[1] | 0, lc.strokeRgb[2] | 0],
+            [lc.altRgb[0] | 0, lc.altRgb[1] | 0, lc.altRgb[2] | 0]
+          );
+          lastAccentSync = time;
+        }
+      } else {
+        dynamicHue = lc.hueBase;
+        lc.hueBase = lerpHue(lc.hueBase, targetSpec.hueBase, morphT);
+        lc.hueSpread = lerp(lc.hueSpread, targetSpec.hueSpread, morphT);
+        lc.satBase = lerp(lc.satBase, targetSpec.satBase, morphT);
+        lc.satLightBoost = lerp(lc.satLightBoost, targetSpec.satLightBoost, morphT);
+        for (let c = 0; c < 3; c++) {
+          lc.strokeRgb[c] = lerp(lc.strokeRgb[c], targetSpec.strokeRgb[c], morphT);
+          lc.altRgb[c] = lerp(lc.altRgb[c], targetSpec.altRgb[c], morphT);
+          lc.glowRgb[c] = lerp(lc.glowRgb[c], targetSpec.glowRgb[c], morphT);
+        }
+      }
+
+      const curMode = modeRef.current;
       const isWire = wireframeRef.current;
       const activeEffects = effectsRef.current;
       const points = pointsRef.current;
@@ -679,7 +701,7 @@ export default function LowPolyCanvas({
       const clickElapsed = (time - mouse.clickTime) / 1000;
       const shockwaveRadius = clickElapsed < 1.5 ? clickElapsed * 620 : -1;
 
-      // 1. Physics Update (uses squared-distance early exit to skip Math.sqrt)
+      // 3. Physics Update
       if (!isPaused) {
         const maxDist = curMode === "shards" ? 155 : 210;
         const maxDistSq = maxDist * maxDist;
@@ -701,7 +723,6 @@ export default function LowPolyCanvas({
 
           if (curMode === "vortex") {
             const r = p.radius ?? 0;
-            // Fixed dt-based angular velocity (eliminates runaway acceleration bug)
             p.angle = (p.angle ?? 0) + dt * (0.28 / (1 + r * 0.0025));
             const targetX = centerX + Math.cos(p.angle) * r;
             const targetY = centerY + Math.sin(p.angle) * r;
@@ -768,29 +789,46 @@ export default function LowPolyCanvas({
         }
       }
 
-      // 2. Fast GPU-friendly Neon Glow Halo (replaces per-polygon ctx.shadowBlur!)
-      const lightX = mouse.active ? mouse.x : width * 0.72;
-      const lightY = mouse.active ? mouse.y : height * 0.28;
+      // 4. Dynamic Light Source (Mouse -> Mobile Gyroscope -> Gentle Ambient Orbit)
+      const timeSec = time * 0.001;
+      let lightX: number;
+      let lightY: number;
+      if (mouse.active) {
+        lightX = mouse.x;
+        lightY = mouse.y;
+      } else if (gyroRef.current.active) {
+        lightX = gyroRef.current.nx * width;
+        lightY = gyroRef.current.ny * height;
+      } else {
+        lightX = width * (0.52 + Math.cos(timeSec * 0.25) * 0.26);
+        lightY = height * (0.36 + Math.sin(timeSec * 0.32) * 0.2);
+      }
+
+      // GPU-cheap Neon Glow Halo
+      const sr = lc.strokeRgb[0] | 0;
+      const sg = lc.strokeRgb[1] | 0;
+      const sb = lc.strokeRgb[2] | 0;
       if (activeEffects.glow) {
-        const [gr, gg, gb] = spec.glowRgb;
-        const grad = ctx.createRadialGradient(lightX, lightY, 10, lightX, lightY, 340);
-        grad.addColorStop(0, `rgba(${gr},${gg},${gb},0.20)`);
+        const gr = lc.glowRgb[0] | 0;
+        const gg = lc.glowRgb[1] | 0;
+        const gb = lc.glowRgb[2] | 0;
+        const grad = ctx.createRadialGradient(lightX, lightY, 12, lightX, lightY, 340);
+        grad.addColorStop(0, `rgba(${gr},${gg},${gb},0.22)`);
         grad.addColorStop(0.5, `rgba(${gr},${gg},${gb},0.07)`);
         grad.addColorStop(1, `rgba(${gr},${gg},${gb},0)`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
       }
 
-      // 3. Draw Polygons (zero shadowBlur inside loop!)
+      // 5. Draw Polygons
       const maxLight = Math.max(width, height) * 0.82;
       const invMaxLight = 1 / maxLight;
       const pulseScale = activeEffects.pulse ? 1 + Math.sin(time * 0.0032) * 0.075 : 1;
       const doPulse = activeEffects.pulse;
       const doPixel = activeEffects.pixelate;
-      const timeSec = time * 0.001;
-      const auroraShift = curPalette === "aurora" ? Math.sin(timeSec * 0.45) * 40 : 0;
+      const auroraShift =
+        !isDynamicFlow && curPalette === "aurora" ? Math.sin(timeSec * 0.45) * 40 : 0;
       const quantumShift = curMode === "quantum" ? Math.sin(timeSec * 1.1) * 18 : 0;
-      const [sr, sg, sb] = spec.strokeRgb;
       const glowBoost = activeEffects.glow ? 0.22 : 0;
 
       ctx.lineWidth = isWire ? 1.05 : curMode === "shards" ? 0.85 : 0.65;
@@ -835,9 +873,8 @@ export default function LowPolyCanvas({
 
         if (!isWire) {
           const hue =
-            (spec.hueBase + poly.colorSeed * spec.hueSpread + auroraShift + quantumShift + 360) %
-            360;
-          const sat = (spec.satBase + light * spec.satLightBoost) | 0;
+            (lc.hueBase + poly.colorSeed * lc.hueSpread + auroraShift + quantumShift + 360) % 360;
+          const sat = (lc.satBase + light * lc.satLightBoost) | 0;
           const lum = (6 + poly.colorSeed * 5 + light * (24 + glowBoost * 28)) | 0;
           const alpha = (0.42 + light * 0.42).toFixed(2);
           ctx.fillStyle = `hsla(${hue | 0},${sat}%,${lum}%,${alpha})`;
@@ -851,17 +888,18 @@ export default function LowPolyCanvas({
         ctx.strokeStyle = `rgba(${sr},${sg},${sb},${strokeAlpha.toFixed(2)})`;
         ctx.stroke();
 
-        // Honeycomb center node accent
         if (curMode === "hexagons" && !isWire && i % 2 === 0 && light > 0.25) {
           ctx.fillStyle = `rgba(${sr},${sg},${sb},${(0.25 + light * 0.55).toFixed(2)})`;
           ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
         }
       }
 
-      // 4. Neural Synaptic Linkages (batched single path for high FPS!)
+      // 6. Neural Synaptic Linkages
       if (curMode === "neural") {
         const maxLinkSq = 88 * 88;
-        const [ar, ag, ab] = spec.altRgb;
+        const ar = lc.altRgb[0] | 0;
+        const ag = lc.altRgb[1] | 0;
+        const ab = lc.altRgb[2] | 0;
         ctx.lineWidth = 0.65;
         ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.22)`;
         ctx.beginPath();
@@ -881,9 +919,9 @@ export default function LowPolyCanvas({
         ctx.stroke();
       }
 
-      // 5. Built-in Ultra-Fast 3D Wireframe Polyhedron Rain
+      // 7. Built-in 3D Wireframe Polyhedron Rain
       if (show3DRainRef.current) {
-        draw3DWireframeRain(dt, spec, isPaused);
+        draw3DWireframeRain(dt, lc, isPaused);
       }
     };
 
@@ -897,6 +935,7 @@ export default function LowPolyCanvas({
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerleave", handlePointerLeave);
         window.removeEventListener("click", handleClick);
+        window.removeEventListener("deviceorientation", handleOrientation);
       }
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);

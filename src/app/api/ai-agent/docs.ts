@@ -120,9 +120,9 @@ export const AGENT_DOCS: AgentDoc[] = [
     title: "Interactive Portfolio Architecture and NATI-BOT",
     keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט"],
     textEn:
-      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom hardware-optimized 2D Low-Poly interactive canvas engine with 6 geometric modes, 6 live color palettes, built-in 3D wireframe polyhedron rain, auto-performance Eco scaling, full English/Hebrew RTL support, and NATI-BOT — a streaming Edge RAG AI assistant.",
+      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom hardware-optimized 2D Low-Poly interactive canvas engine with 6 geometric modes, 6 live color palettes with smooth Dynamic Color Flow synced to the entire UI, built-in 3D wireframe rain, mobile gyroscope light parallax, Ctrl+K Command Palette, auto-Eco FPS protection, full English/Hebrew RTL support, and NATI-BOT — a streaming Edge RAG AI assistant.",
     textHe:
-      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס Low-Poly אינטראקטיבי מהיר שפותח בהתאמה אישית עם 6 צורות גיאומטריות, 6 סטים של צבעים, גשם צורות 3D קליל, התאמת ביצועים אוטומטית (Eco), תמיכה מלאה בעברית (RTL) ואנגלית, וכמובן את NATI-BOT — סוכן AI בסטרימינג מבוסס RAG.",
+      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס Low-Poly אינטראקטיבי מהיר שפותח בהתאמה אישית עם 6 צורות גיאומטריות, 6 סטים של צבעים ומעבר צבעים דינאמי המסונכרן לכל ממשק האתר, גשם צורות 3D מובנה, תגובת ג׳יירוסקופ במובייל, תפריט פקודות מהיר (Ctrl+K), התאמת ביצועים אוטומטית (Eco), תמיכה מלאה בעברית (RTL) ואנגלית, ואת NATI-BOT — סוכן AI בסטרימינג מבוסס RAG.",
   },
   {
     id: "personality",

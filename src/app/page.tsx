@@ -12,8 +12,12 @@ import LowPolyCanvas, {
   CanvasPalette,
 } from "./components/LowPolyCanvas";
 import CanvasAIDock from "./components/CanvasAIDock";
+import CommandPalette from "./components/CommandPalette";
+import { applyPaletteTheme } from "./lib/themePalettes";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
+
+const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v1";
 
 const PROJECTS = [
   {
@@ -82,6 +86,7 @@ export default function Home() {
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
   const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
+  const [dynamicColors, setDynamicColors] = useState(false);
   const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>("medium");
   const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>(DEFAULT_EFFECTS);
   const [wireframeMode, setWireframeMode] = useState(false);
@@ -89,8 +94,9 @@ export default function Home() {
   const [canvasPaused, setCanvasPaused] = useState(false);
   const [autoEcoNotice, setAutoEcoNotice] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
 
-  // Smart hardware & motion detection on mount
+  // Restore saved preferences or auto-select hardware-friendly defaults
   useEffect(() => {
     window.scrollTo(0, 0);
 
@@ -98,13 +104,79 @@ export default function Home() {
     const cores = navigator.hardwareConcurrency ?? 8;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    let restored = false;
+    try {
+      const raw = window.localStorage.getItem(CANVAS_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved.mode) setCanvasMode(saved.mode);
+        if (saved.palette) setCanvasPalette(saved.palette);
+        if (typeof saved.dynamicColors === "boolean") setDynamicColors(saved.dynamicColors);
+        if (saved.density) setCanvasDensity(saved.density);
+        if (saved.effects) setCanvasEffects({ ...DEFAULT_EFFECTS, ...saved.effects });
+        if (typeof saved.wireframeMode === "boolean") setWireframeMode(saved.wireframeMode);
+        if (typeof saved.show3DRain === "boolean") setShow3DRain(saved.show3DRain);
+        restored = true;
+      }
+    } catch {
+      // ignore invalid storage
+    }
+
     if (prefersReduced) {
       setCanvasDensity("low");
       setShow3DRain(false);
       setCanvasPaused(true);
-    } else if (isMobile || cores <= 4) {
+    } else if (!restored && (isMobile || cores <= 4)) {
       setCanvasDensity("low");
     }
+
+    setHydrated(true);
+  }, []);
+
+  // Persist user Canvas preferences cleanly
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(
+        CANVAS_STORAGE_KEY,
+        JSON.stringify({
+          mode: canvasMode,
+          palette: canvasPalette,
+          dynamicColors,
+          density: canvasDensity,
+          effects: canvasEffects,
+          wireframeMode,
+          show3DRain,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    hydrated,
+    canvasMode,
+    canvasPalette,
+    dynamicColors,
+    canvasDensity,
+    canvasEffects,
+    wireframeMode,
+    show3DRain,
+  ]);
+
+  // Sync full-site CSS accent variables with selected palette
+  useEffect(() => {
+    if (!dynamicColors) {
+      applyPaletteTheme(canvasPalette);
+    }
+  }, [canvasPalette, dynamicColors]);
+
+  const handlePaletteSelect = useCallback((p: CanvasPalette) => {
+    setDynamicColors(false);
+    setCanvasPalette(p);
+  }, []);
+
+  const handleToggleDynamicColors = useCallback(() => {
+    setDynamicColors((prev) => !prev);
   }, []);
 
   const handleAutoEcoTrigger = useCallback(() => {
@@ -113,12 +185,13 @@ export default function Home() {
     setAutoEcoNotice(true);
   }, []);
 
-  const handleCanvasReset = () => {
+  const handleCanvasReset = useCallback(() => {
     const isLowSpec =
       typeof window !== "undefined" &&
       (window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4);
     setCanvasMode("core");
     setCanvasPalette("emerald");
+    setDynamicColors(false);
     setCanvasDensity(isLowSpec ? "low" : "medium");
     setCanvasEffects(DEFAULT_EFFECTS);
     setWireframeMode(false);
@@ -126,7 +199,13 @@ export default function Home() {
     setCanvasPaused(false);
     setAutoEcoNotice(false);
     setResetSignal((s) => s + 1);
-  };
+    applyPaletteTheme("emerald");
+    try {
+      window.localStorage.removeItem(CANVAS_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleToggleEffect = (key: keyof CanvasEffects) => {
     setCanvasEffects((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -154,10 +233,11 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* Unified High-Performance Low-Poly + 3D Wireframe Rain Engine */}
+      {/* Unified High-Performance Low-Poly + Dynamic Color Flow + 3D Wireframe Rain Engine */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
+        dynamicColors={dynamicColors}
         density={canvasDensity}
         effects={canvasEffects}
         wireframeOnly={wireframeMode}
@@ -167,12 +247,30 @@ export default function Home() {
         onAutoEcoTrigger={handleAutoEcoTrigger}
       />
 
+      {/* Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        onModeChange={setCanvasMode}
+        onPaletteChange={handlePaletteSelect}
+        dynamicColors={dynamicColors}
+        onToggleDynamicColors={handleToggleDynamicColors}
+        density={canvasDensity}
+        onDensityChange={(d) => {
+          setCanvasDensity(d);
+          setAutoEcoNotice(false);
+        }}
+        paused={canvasPaused}
+        onTogglePaused={() => setCanvasPaused((prev) => !prev)}
+        onResetCanvas={handleCanvasReset}
+      />
+
       {/* Simplified Canvas Studio Dock */}
       <CanvasAIDock
         activeMode={canvasMode}
         onModeChange={setCanvasMode}
         palette={canvasPalette}
-        onPaletteChange={setCanvasPalette}
+        onPaletteChange={handlePaletteSelect}
+        dynamicColors={dynamicColors}
+        onToggleDynamicColors={handleToggleDynamicColors}
         density={canvasDensity}
         onDensityChange={(d) => {
           setCanvasDensity(d);
@@ -202,7 +300,7 @@ export default function Home() {
         >
           <Reveal direction="down" delay={75}>
             <div className="relative group mb-7">
-              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 opacity-70 blur-md group-hover:opacity-95 transition duration-500 animate-pulse-subtle" />
+              <div className="absolute -inset-1.5 rounded-full accent-halo opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-subtle" />
               <div className="relative h-40 w-40 sm:h-52 sm:w-52 rounded-full border-2 border-white/20 bg-zinc-950/85 shadow-2xl overflow-hidden">
                 <motion.div
                   whileHover={{ scale: 1.07 }}
@@ -229,7 +327,7 @@ export default function Home() {
           </Reveal>
 
           <Reveal direction="up" delay={200}>
-            <p className="mt-3.5 font-mono text-sm sm:text-lg text-emerald-400 tracking-tight">
+            <p className="mt-3.5 font-mono text-sm sm:text-lg accent-text tracking-tight">
               {t.hero.subtitle}
             </p>
           </Reveal>
@@ -260,10 +358,10 @@ export default function Home() {
 
               <a
                 href="#ai-agent"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/75 px-6 text-sm font-medium text-zinc-100 backdrop-blur-md transition-all duration-200 hover:border-emerald-500/45 hover:bg-emerald-500/12 hover:text-emerald-300 active:scale-95"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/75 px-6 text-sm font-medium text-zinc-100 backdrop-blur-md transition-all duration-200 accent-hover-border hover:text-white active:scale-95"
               >
                 <span>NATI-BOT</span>
-                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span className="flex h-1.5 w-1.5 rounded-full accent-dot" />
               </a>
             </div>
           </Reveal>
@@ -276,7 +374,7 @@ export default function Home() {
               <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
               <span className="canvas-crosshair -bottom-[6px] -right-[6px]" />
 
-              <div className="font-mono text-xs tracking-widest text-emerald-400/90 uppercase mb-2.5">
+              <div className="font-mono text-xs tracking-widest accent-text uppercase mb-2.5">
                 {t.bio.greeting}
               </div>
 
@@ -284,19 +382,19 @@ export default function Home() {
                 {t.bio.line1}
               </h2>
 
-              <div className="my-4 h-px w-3/4 mx-auto bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent" />
+              <div className="my-4 h-px w-3/4 mx-auto accent-divider" />
 
               <div className="space-y-2.5 text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl mx-auto">
                 <p>
                   {t.bio.line2a}{" "}
-                  <span className="font-semibold text-emerald-400">{t.bio.line2b}</span>{" "}
+                  <span className="font-semibold accent-text">{t.bio.line2b}</span>{" "}
                   {t.bio.line2c}{" "}
-                  <span className="font-semibold text-teal-300">{t.bio.line2d}</span>.
+                  <span className="font-semibold text-zinc-100">{t.bio.line2d}</span>.
                 </p>
                 <p>
                   {t.bio.line3a}{" "}
                   <span className="font-semibold text-zinc-100">{t.bio.line3b}</span>.{" "}
-                  <span className="font-semibold text-emerald-400">{t.bio.line4a}</span>{" "}
+                  <span className="font-semibold accent-text">{t.bio.line4a}</span>{" "}
                   {t.bio.line4b}
                 </p>
               </div>
@@ -305,12 +403,15 @@ export default function Home() {
         </section>
 
         {/* AI AGENT CHAT */}
-        <section id="ai-agent" className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8">
+        <section
+          id="ai-agent"
+          className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8"
+        >
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
           <div className="mb-10 text-center">
-            <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+            <p className="font-mono text-xs tracking-widest uppercase accent-text mb-2">
               {t.aiSection.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
@@ -332,13 +433,16 @@ export default function Home() {
         />
 
         {/* PROJECTS */}
-        <section id="projects" className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8">
+        <section
+          id="projects"
+          className="relative z-10 canvas-section-divider py-20 sm:py-24 px-4 sm:px-8"
+        >
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-12">
             <div>
-              <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+              <p className="font-mono text-xs tracking-widest uppercase accent-text mb-2">
                 {t.projects.eyebrow}
               </p>
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
@@ -349,7 +453,7 @@ export default function Home() {
             {activeFilter && (
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-zinc-400">{t.projects.filtering}</span>
-                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs text-emerald-300">
+                <span className="rounded-full border accent-surface px-3 py-1 font-mono text-xs">
                   {activeFilter}
                 </span>
                 <button
@@ -375,7 +479,7 @@ export default function Home() {
                     transition={{ type: "spring", stiffness: 300, damping: 22 }}
                     className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full ${
                       highlighted
-                        ? "border-white/14 bg-zinc-950/85 hover:border-emerald-500/50 hover:bg-zinc-950/92"
+                        ? "border-white/14 bg-zinc-950/85 accent-hover-border hover:bg-zinc-950/92"
                         : "border-white/5 bg-zinc-950/45 opacity-45"
                     }`}
                     style={{
@@ -389,11 +493,11 @@ export default function Home() {
 
                     <div>
                       <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-                        <span className="font-mono text-xs font-semibold text-emerald-400">
+                        <span className="font-mono text-xs font-semibold accent-text">
                           {project.index} {"//"} PROJECT
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          <span className="h-1.5 w-1.5 rounded-full accent-dot" />
                           <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                             {t.projects.verified}
                           </span>
@@ -440,7 +544,7 @@ export default function Home() {
                               onClick={() => handleBadgeClick(tag)}
                               className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition-all cursor-pointer ${
                                 active
-                                  ? "border border-emerald-400 bg-emerald-500 text-black font-semibold"
+                                  ? "border accent-chip-active font-semibold"
                                   : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                               }`}
                             >
@@ -534,7 +638,7 @@ export default function Home() {
           <span className="canvas-crosshair -top-[6px] right-0" />
 
           <Reveal direction="up">
-            <p className="font-mono text-xs tracking-widest uppercase text-emerald-400 mb-2">
+            <p className="font-mono text-xs tracking-widest uppercase accent-text mb-2">
               {t.contact.eyebrow}
             </p>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tighter text-white">
@@ -607,7 +711,7 @@ export default function Home() {
                   whileHover={{ y: -3, scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 backdrop-blur-md transition-all hover:border-emerald-500/45 hover:bg-emerald-500/10 text-start w-full sm:w-auto min-w-[230px]"
+                  className="flex items-center gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 backdrop-blur-md transition-all accent-hover-border text-start w-full sm:w-auto min-w-[230px]"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300">
                     {icon}
@@ -627,11 +731,13 @@ export default function Home() {
         {/* MINIMAL FOOTER */}
         <footer className="relative z-10 canvas-section-divider py-8 px-4 sm:px-8 pb-20 sm:pb-10">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500 font-mono">
-            <span>© {new Date().getFullYear()} Netanel Birhauz · {t.footer.builtWith}</span>
+            <span>
+              © {new Date().getFullYear()} Netanel Birhauz · {t.footer.builtWith}
+            </span>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="rounded-full border border-white/10 bg-zinc-950/70 px-3.5 py-1.5 text-zinc-300 hover:border-emerald-500/40 hover:text-emerald-300 transition-colors cursor-pointer"
+              className="rounded-full border border-white/10 bg-zinc-950/70 px-3.5 py-1.5 text-zinc-300 accent-hover-border hover:text-white transition-colors cursor-pointer"
             >
               ↑ {t.footer.backToTop}
             </button>

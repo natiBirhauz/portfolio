@@ -244,7 +244,7 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
         <span className="canvas-crosshair -top-[6px] right-4" />
 
         <div className="text-center px-2 mb-8">
-          <p className="font-mono text-xs tracking-widest text-emerald-400 uppercase mb-2">
+          <p className="font-mono text-xs tracking-widest accent-text uppercase mb-2">
             {t.skillsSection.eyebrow}
           </p>
           <h2 className="text-3xl font-extrabold tracking-tighter text-white mb-2">
@@ -344,7 +344,7 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
 
       <div className="sticky top-0 h-screen flex flex-col justify-center gap-6 overflow-visible z-20">
         <div className="text-center px-8 shrink-0">
-          <p className="font-mono text-xs tracking-widest text-emerald-400 uppercase mb-2">
+          <p className="font-mono text-xs tracking-widest accent-text uppercase mb-2">
             {t.skillsSection.eyebrow}
           </p>
           <h2 className="text-4xl md:text-5xl font-extrabold tracking-tighter text-white mb-2">

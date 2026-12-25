@@ -8,6 +8,7 @@ import {
   CanvasEffects,
   CanvasPalette,
 } from "./LowPolyCanvas";
+import { PALETTE_LIST, PALETTE_THEMES } from "../lib/themePalettes";
 import { useLang } from "../context/LangContext";
 import {
   CanvasTelemetrySnapshot,
@@ -20,6 +21,8 @@ interface Props {
   onModeChange: (mode: CanvasAIMode) => void;
   palette: CanvasPalette;
   onPaletteChange: (palette: CanvasPalette) => void;
+  dynamicColors: boolean;
+  onToggleDynamicColors: () => void;
   density: CanvasDensity;
   onDensityChange: (density: CanvasDensity) => void;
   effects: CanvasEffects;
@@ -43,57 +46,6 @@ const MODES: { id: CanvasAIMode; labelEn: string; labelHe: string; icon: string 
   { id: "vortex", labelEn: "Vortex", labelHe: "ספירלה", icon: "◎" },
 ];
 
-const PALETTES: {
-  id: CanvasPalette;
-  labelEn: string;
-  labelHe: string;
-  swatch: string;
-  ring: string;
-}[] = [
-  {
-    id: "emerald",
-    labelEn: "Emerald",
-    labelHe: "אזמרגד",
-    swatch: "from-emerald-400 to-teal-500",
-    ring: "ring-emerald-400/60",
-  },
-  {
-    id: "cyan",
-    labelEn: "Cyan",
-    labelHe: "ציאן",
-    swatch: "from-cyan-400 to-blue-500",
-    ring: "ring-cyan-400/60",
-  },
-  {
-    id: "violet",
-    labelEn: "Violet",
-    labelHe: "סגול",
-    swatch: "from-violet-400 to-fuchsia-500",
-    ring: "ring-violet-400/60",
-  },
-  {
-    id: "amber",
-    labelEn: "Gold",
-    labelHe: "זהב",
-    swatch: "from-amber-400 to-orange-500",
-    ring: "ring-amber-400/60",
-  },
-  {
-    id: "aurora",
-    labelEn: "Aurora",
-    labelHe: "אורורה",
-    swatch: "from-emerald-400 via-cyan-400 to-violet-500",
-    ring: "ring-teal-400/60",
-  },
-  {
-    id: "mono",
-    labelEn: "Mono",
-    labelHe: "מונוכרום",
-    swatch: "from-zinc-200 to-zinc-500",
-    ring: "ring-zinc-300/60",
-  },
-];
-
 const FX_ITEMS: { key: keyof CanvasEffects; labelEn: string; labelHe: string }[] = [
   { key: "glow", labelEn: "Glow", labelHe: "זוהר" },
   { key: "motionSmear", labelEn: "Trails", labelHe: "שובל" },
@@ -112,6 +64,8 @@ export default function CanvasAIDock({
   onModeChange,
   palette,
   onPaletteChange,
+  dynamicColors,
+  onToggleDynamicColors,
   density,
   onDensityChange,
   effects,
@@ -131,13 +85,11 @@ export default function CanvasAIDock({
   const [telemetry, setTelemetry] = useState<CanvasTelemetrySnapshot>(() => getCanvasTelemetry());
   const dockRef = useRef<HTMLDivElement>(null);
 
-  // Only subscribe to live telemetry while the dock panel is open
   useEffect(() => {
     if (!isOpen) return;
     return subscribeCanvasTelemetry(setTelemetry);
   }, [isOpen]);
 
-  // Close on Escape or click outside
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -156,7 +108,7 @@ export default function CanvasAIDock({
     };
   }, [isOpen]);
 
-  const activePaletteObj = PALETTES.find((p) => p.id === palette) ?? PALETTES[0];
+  const activePaletteObj = PALETTE_THEMES[palette] ?? PALETTE_THEMES.emerald;
   const activeModeObj = MODES.find((m) => m.id === activeMode) ?? MODES[0];
 
   return (
@@ -173,7 +125,7 @@ export default function CanvasAIDock({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 380, damping: 28 }}
-            className="mb-3 w-[min(372px,calc(100vw-2rem))] rounded-2xl border border-white/12 bg-zinc-950/92 p-4 shadow-2xl backdrop-blur-md"
+            className="mb-3 w-[min(378px,calc(100vw-2rem))] rounded-2xl border border-white/12 bg-zinc-950/94 p-4 shadow-2xl backdrop-blur-md"
             style={{
               boxShadow: "0 24px 60px -15px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.08)",
             }}
@@ -181,7 +133,7 @@ export default function CanvasAIDock({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
               <div className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-tr ${activePaletteObj.swatch}`} />
+                <span className="h-2.5 w-2.5 rounded-full accent-dot" />
                 <span className="font-mono text-xs font-semibold tracking-wide text-zinc-100">
                   {isHe ? "סטודיו רקע" : "Canvas Studio"}
                 </span>
@@ -194,7 +146,15 @@ export default function CanvasAIDock({
                 <button
                   type="button"
                   onClick={onTogglePaused}
-                  title={paused ? (isHe ? "הפעל תנועה" : "Resume motion") : isHe ? "השהה תנועה" : "Pause motion"}
+                  title={
+                    paused
+                      ? isHe
+                        ? "הפעל תנועה"
+                        : "Resume motion"
+                      : isHe
+                      ? "השהה תנועה"
+                      : "Pause motion"
+                  }
                   className={`rounded-full border px-2.5 py-1 font-mono text-[10px] transition-colors cursor-pointer ${
                     paused
                       ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
@@ -222,7 +182,7 @@ export default function CanvasAIDock({
               </div>
             )}
 
-            {/* 1. Shapes — All 6 visible at once, zero scrolling */}
+            {/* 1. Shapes — 6 modes, zero inner scrolling */}
             <div className="mt-3">
               <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                 {isHe ? "צורה" : "Geometry"}
@@ -237,7 +197,7 @@ export default function CanvasAIDock({
                       onClick={() => onModeChange(m.id)}
                       className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium transition-all cursor-pointer ${
                         active
-                          ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 shadow-sm"
+                          ? "accent-surface shadow-sm"
                           : "border-white/8 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-zinc-100"
                       }`}
                     >
@@ -249,14 +209,28 @@ export default function CanvasAIDock({
               </div>
             </div>
 
-            {/* 2. Color Palettes */}
+            {/* 2. Color Palettes + Dynamic Live Color Flow Toggle */}
             <div className="mt-3 border-t border-white/8 pt-3">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                {isHe ? "סט צבעים" : "Color Palette"}
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  {isHe ? "סט צבעים" : "Color Palette"}
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleDynamicColors}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-all cursor-pointer ${
+                    dynamicColors
+                      ? "accent-surface shadow-sm"
+                      : "border-white/12 bg-white/[0.04] text-zinc-400 hover:border-white/25 hover:text-zinc-100"
+                  }`}
+                >
+                  <span>🌈</span>
+                  <span>{isHe ? "מעבר צבעים דינאמי" : "Dynamic Flow"}</span>
+                </button>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
-                {PALETTES.map((p) => {
-                  const active = palette === p.id;
+                {PALETTE_LIST.map((p) => {
+                  const active = !dynamicColors && palette === p.id;
                   return (
                     <button
                       key={p.id}
@@ -264,12 +238,12 @@ export default function CanvasAIDock({
                       onClick={() => onPaletteChange(p.id)}
                       className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-start text-xs transition-all cursor-pointer ${
                         active
-                          ? `border-white/30 bg-white/10 text-white font-semibold ring-1 ${p.ring}`
+                          ? `border-white/30 bg-white/10 text-white font-semibold ring-1 ${p.ringClass}`
                           : "border-white/8 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
                       }`}
                     >
                       <span
-                        className={`h-3 w-3 shrink-0 rounded-full bg-gradient-to-tr ${p.swatch} shadow-sm`}
+                        className={`h-3 w-3 shrink-0 rounded-full bg-gradient-to-tr ${p.swatchClass} shadow-sm`}
                       />
                       <span className="truncate">{isHe ? p.labelHe : p.labelEn}</span>
                     </button>
@@ -278,7 +252,7 @@ export default function CanvasAIDock({
               </div>
             </div>
 
-            {/* 3. Fast Visual FX + Wireframe + 3D Rain */}
+            {/* 3. Fast Visual FX */}
             <div className="mt-3 border-t border-white/8 pt-3">
               <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                 {isHe ? "אפקטים" : "Effects"}
@@ -293,7 +267,7 @@ export default function CanvasAIDock({
                       onClick={() => onToggleEffect(fx.key)}
                       className={`rounded-lg border px-2.5 py-1 text-xs transition-all cursor-pointer ${
                         on
-                          ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200 font-medium"
+                          ? "accent-surface font-medium"
                           : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
                       }`}
                     >
@@ -326,11 +300,11 @@ export default function CanvasAIDock({
               </div>
             </div>
 
-            {/* 4. Performance / Density */}
+            {/* 4. Quality / Performance */}
             <div className="mt-3 border-t border-white/8 pt-3">
               <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                 <span>{isHe ? "איכות וביצועים" : "Quality & Performance"}</span>
-                <span className="text-emerald-400">
+                <span className="accent-text font-semibold">
                   {density === "low" ? "ECO" : density === "medium" ? "BALANCED" : "HIGH"}
                 </span>
               </div>
@@ -344,7 +318,7 @@ export default function CanvasAIDock({
                       onClick={() => onDensityChange(d.id)}
                       className={`rounded-lg py-1.5 text-center font-mono text-[11px] transition-all cursor-pointer ${
                         selected
-                          ? "bg-emerald-500 text-zinc-950 font-bold shadow-sm"
+                          ? "accent-chip-active font-bold shadow-sm"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -358,7 +332,7 @@ export default function CanvasAIDock({
         )}
       </AnimatePresence>
 
-      {/* Compact Floating Trigger Pill */}
+      {/* Compact Trigger Pill */}
       <motion.button
         type="button"
         dir={isHe ? "rtl" : "ltr"}
@@ -369,16 +343,29 @@ export default function CanvasAIDock({
         aria-label={isHe ? "פתח הגדרות רקע" : "Toggle background studio"}
         className={`group flex items-center gap-2 rounded-full border px-3.5 py-2 shadow-xl backdrop-blur-md transition-all duration-200 cursor-pointer ${
           isOpen
-            ? "border-emerald-500/50 bg-zinc-900/95 text-white"
-            : "border-white/15 bg-zinc-950/85 text-zinc-200 hover:border-emerald-500/40 hover:text-white"
+            ? "accent-surface bg-zinc-900/95 text-white"
+            : "border-white/15 bg-zinc-950/88 text-zinc-200 accent-hover-border hover:text-white"
         }`}
       >
-        <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-tr ${activePaletteObj.swatch}`} />
+        <span
+          className={`h-2.5 w-2.5 rounded-full ${
+            dynamicColors
+              ? "bg-gradient-to-tr from-emerald-400 via-cyan-400 to-violet-500 animate-spin"
+              : `bg-gradient-to-tr ${activePaletteObj.swatchClass}`
+          }`}
+          style={dynamicColors ? { animationDuration: "4s" } : undefined}
+        />
         <span className="font-mono text-xs font-medium tracking-tight">
           {isHe ? "רקע" : "Canvas"}
         </span>
-        <span className="hidden sm:inline rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-400 group-hover:text-emerald-300">
-          {isHe ? activeModeObj.labelHe : activeModeObj.labelEn}
+        <span className="hidden sm:inline rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-400 group-hover:text-zinc-200">
+          {dynamicColors
+            ? isHe
+              ? "דינאמי"
+              : "Flow"
+            : isHe
+            ? activeModeObj.labelHe
+            : activeModeObj.labelEn}
         </span>
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -390,7 +377,9 @@ export default function CanvasAIDock({
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`transition-transform duration-200 ${isOpen ? "rotate-180 text-emerald-400" : "text-zinc-400"}`}
+          className={`transition-transform duration-200 ${
+            isOpen ? "rotate-180 accent-text" : "text-zinc-400"
+          }`}
         >
           <path d="m18 15-6-6-6 6" />
         </svg>

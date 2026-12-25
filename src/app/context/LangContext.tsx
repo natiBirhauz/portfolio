@@ -1,8 +1,10 @@
 "use client";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 
 type Lang = "en" | "he";
 type Translations = typeof en;
+
+const LANG_STORAGE_KEY = "nati_portfolio_lang";
 
 const en = {
   nav: {
@@ -238,7 +240,31 @@ const LangContext = createContext<{ lang: Lang; t: Translations; toggle: () => v
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang>("en");
-  const toggle = () => setLang((l) => (l === "en" ? "he" : "en"));
+
+  // Restore preferred language safely after hydration
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === "he" || saved === "en") {
+        setLang(saved);
+      }
+    } catch {
+      // localStorage unavailable
+    }
+  }, []);
+
+  const toggle = () => {
+    setLang((prev) => {
+      const next: Lang = prev === "en" ? "he" : "en";
+      try {
+        window.localStorage.setItem(LANG_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   return (
     <LangContext.Provider value={{ lang, t: translations[lang], toggle }}>
       <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>

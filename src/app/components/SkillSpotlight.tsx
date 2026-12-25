@@ -19,7 +19,16 @@ export default function SkillSpotlight() {
   const [progress, setProgress] = useState(0);
   const [mobileIdx, setMobileIdx] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+
   const sectionRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ active: boolean; startX: number; moved: boolean; pointerId: number }>({
+    active: false,
+    startX: 0,
+    moved: false,
+    pointerId: -1,
+  });
 
   useEffect(() => {
     let rafId = 0;
@@ -72,7 +81,59 @@ export default function SkillSpotlight() {
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  // Single cohesive Apple/Linear-style Navigation Pill (bare subtle chevrons + dots)
+  // Mouse Drag & Touch Swipe Handlers
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if ((e.target as HTMLElement | null)?.closest("button, a")) return;
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      moved: false,
+      pointerId: e.pointerId,
+    };
+    setIsDragging(true);
+    setDragOffsetPx(0);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    if (Math.abs(dx) > 6) dragRef.current.moved = true;
+    // Soft rubber-band limit at edges
+    const clamped = Math.max(-220, Math.min(220, dx));
+    setDragOffsetPx(clamped);
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    dragRef.current.active = false;
+    setIsDragging(false);
+    setDragOffsetPx(0);
+
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    // Threshold: 48px horizontal drag snaps cleanly to next / previous card
+    if (Math.abs(dx) >= 48) {
+      if (dx < 0) {
+        // Dragged left -> bring card on the right to center
+        if (isMobile) setMobileIdx((i) => (i + 1) % n);
+        else goToCard(activeIdx + 1);
+      } else {
+        // Dragged right -> bring card on the left to center
+        if (isMobile) setMobileIdx((i) => (i - 1 + n) % n);
+        else goToCard(activeIdx - 1);
+      }
+    }
+  };
+
   const renderNavPill = (wrapLoop = false) => {
     const canPrev = wrapLoop || activeIdx > 0;
     const canNext = wrapLoop || activeIdx < n - 1;
@@ -171,35 +232,43 @@ export default function SkillSpotlight() {
         </div>
 
         <div className="max-w-lg mx-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={mobileIdx}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.22 }}
-              className="relative rounded-2xl overflow-hidden border border-white/12 bg-zinc-950/88 backdrop-blur-md shadow-xl"
-            >
-              <div
-                className="h-[2px] w-full"
-                style={{
-                  background: `linear-gradient(90deg, ${activeColors.from}, ${activeColors.to})`,
-                }}
-              />
-              <div className="p-6">
-                <span
-                  className="font-mono text-xs font-semibold tracking-widest uppercase mb-2 block"
-                  style={{ color: activeColors.from }}
-                >
-                  {String(mobileIdx + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
-                </span>
-                <h3 className="text-xl font-bold mb-2.5 tracking-tight text-white">
-                  {activeItem.title}
-                </h3>
-                <p className="text-sm text-zinc-300 leading-relaxed">{activeItem.body}</p>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+          <div
+            onPointerDown={handleTrackPointerDown}
+            onPointerMove={handleTrackPointerMove}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            className="touch-pan-y select-none cursor-grab active:cursor-grabbing"
+          >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={mobileIdx}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, x: dragOffsetPx * 0.35 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: isDragging ? 0 : 0.22 }}
+                className="relative rounded-2xl overflow-hidden border border-white/12 bg-zinc-950/88 backdrop-blur-md shadow-xl"
+              >
+                <div
+                  className="h-[2px] w-full"
+                  style={{
+                    background: `linear-gradient(90deg, ${activeColors.from}, ${activeColors.to})`,
+                  }}
+                />
+                <div className="p-6">
+                  <span
+                    className="font-mono text-xs font-semibold tracking-widest uppercase mb-2 block"
+                    style={{ color: activeColors.from }}
+                  >
+                    {String(mobileIdx + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+                  </span>
+                  <h3 className="text-xl font-bold mb-2.5 tracking-tight text-white">
+                    {activeItem.title}
+                  </h3>
+                  <p className="text-sm text-zinc-300 leading-relaxed">{activeItem.body}</p>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
           <div className="mt-5">{renderNavPill(true)}</div>
         </div>
@@ -230,8 +299,15 @@ export default function SkillSpotlight() {
           </p>
         </div>
 
-        {/* Clean Carousel Track — Peeking Neighbor Cards Have Embedded Subtle Edge Chevrons */}
-        <div className="relative w-full shrink-0" style={{ height: 270 }}>
+        {/* Draggable Desktop Carousel Track */}
+        <div
+          onPointerDown={handleTrackPointerDown}
+          onPointerMove={handleTrackPointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          className="relative w-full shrink-0 select-none touch-pan-y cursor-grab active:cursor-grabbing"
+          style={{ height: 270 }}
+        >
           {items.map((item, i) => {
             const centerAt = n > 1 ? i / (n - 1) : 0;
             const dist = (progress - centerAt) * (n - 1);
@@ -247,13 +323,16 @@ export default function SkillSpotlight() {
             return (
               <div
                 key={i}
-                onClick={() => !isCentered && goToCard(i)}
+                onClick={() => {
+                  if (!dragRef.current.moved && !isCentered) goToCard(i);
+                }}
                 className={`group absolute top-0 left-1/2 ${!isCentered ? "cursor-pointer" : ""}`}
                 style={{
                   width: "min(560px, 80vw)",
-                  transform: `translateX(calc(-50% + ${tx}vw)) scale(${scale})`,
+                  transform: `translateX(calc(-50% + ${tx}vw + ${dragOffsetPx}px)) scale(${scale})`,
                   opacity,
                   zIndex,
+                  transition: isDragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
                   willChange: "transform, opacity",
                 }}
               >
@@ -268,7 +347,7 @@ export default function SkillSpotlight() {
                 )}
 
                 <motion.div
-                  whileHover={isCentered ? { y: -3 } : { scale: 1.03 }}
+                  whileHover={isCentered && !isDragging ? { y: -3 } : !isDragging ? { scale: 1.02 } : {}}
                   transition={{ type: "spring", stiffness: 300, damping: 22 }}
                   className={`relative rounded-3xl overflow-hidden border bg-zinc-950/88 backdrop-blur-md transition-colors ${
                     isCentered
@@ -286,7 +365,6 @@ export default function SkillSpotlight() {
                     style={{ background: `linear-gradient(90deg, ${colors.from}, ${colors.to})` }}
                   />
 
-                  {/* Subtle integrated directional cue right inside peeking cards */}
                   {isLeftNeighbor && (
                     <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400 opacity-50 transition-all group-hover:opacity-100 group-hover:text-white group-hover:-translate-x-0.5">
                       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8">

@@ -123,6 +123,27 @@ function generateLocalAnswer(
       : `Hey and welcome! I'm Nati-Bot. Ask me anything about Nati — his AI and LLM engineering work, projects like DataMap or OpenBars, how this portfolio was built, or how to reach him directly. What can I help with?`;
   }
 
+  // 2.5 Hidden Easter Eggs Guide
+  if (/easter egg|סוד|סודות|הפתע|טריק|cheat|secret/.test(q)) {
+    return isHebrew
+      ? `תפסת אותי! הנה כל ההפתעות הנסתרות באתר:
+
+1. לחץ כמה פעמים על תמונת הפרופיל של נתי למעלה — היא מתהפכת ב-3D לתמונת Neon AI ומחליפה רקעים וצבעים.
+2. לחיצה רגילה או לחיצה כפולה על אזור ריק ברקע — גל הדף ופיצוץ פוליגונים צבעוני.
+3. החזקת לחיצה ארוכה על אזור ריק ברקע — מפעילה כוח משיכה ששואב אליך את הפוליגונים והצורות 3D.
+4. תפוס ולחץ ישירות על היהלום הצבעוני הנדיר שנופל ברקע לפיצוץ קשת!
+5. תקליד nati (או נתי) במקלדת מחוץ לשדות טקסט — הפתעת NATI OVERDRIVE!
+6. שים לב מדי פעם לשביט זוהר שחוצה את המסך ברקע.`
+      : `You caught me! Here are all the hidden Easter eggs on this site:
+
+1. Click Nati's hero portrait repeatedly — 3D coin-flip into his Neon AI portrait plus live background & color morphs.
+2. Single-click or double-click any empty spot on the background for shockwaves and rainbow bursts.
+3. Press & hold on an empty background area for a magnetic gravity pull on polygons and 3D shapes.
+4. Catch and click the rare rainbow crystal falling in the background for a prism burst!
+5. Type "nati" anywhere on your keyboard outside text inputs for NATI OVERDRIVE!
+6. Watch for the occasional glowing shooting comet streaking across the background.`;
+  }
+
   // 3. Portfolio / This Website Architecture
   if (
     /איך נבנה האתר|האתר הזה|הפורטפוליו|פוליגונים|how was this (site|portfolio|website)|about this (site|portfolio)|low-poly/.test(

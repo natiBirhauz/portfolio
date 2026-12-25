@@ -21,10 +21,10 @@ const he = {
     subtitle: "מהנדס AI ומפתח Full-Stack",
     avatarQuips: [
       "היי! נעים להכיר 👋",
-      "נסה להחזיק את העכבר על הרקע — כוח משיכה 🧲",
-      "החלפנו סגנון רקע! נסה גם לחיצה כפולה 😉",
-      "חפש ולחץ על היהלום הצבעוני הנופל 💎",
-      "מצב לילה הופעל — לחץ שוב לעוד הפתעה ✨",
+      "החזק לחיצה ארוכה על אזור ריק ברקע — כוח משיכה 🧲",
+      "החלפנו רקע! לחיצה כפולה על אזור ריק ברקע = פיצוץ צבעוני 💥",
+      "תפוס ולחץ על היהלום הצבעוני שנופל ברקע 💎",
+      "טיפ סודי: תקליד nati במקלדת ותראה מה קורה ✨",
     ],
   },
   bio: {
@@ -146,10 +146,10 @@ const en: Translations = {
     subtitle: "AI Software Engineer & Full-Stack Builder",
     avatarQuips: [
       "Hey! Nice to meet you 👋",
-      "Hold down on the background for gravity pull 🧲",
-      "New background vibe! Try double-clicking too 😉",
-      "Spot & click the rare rainbow crystal 💎",
-      "Night mode unlocked — click again for more ✨",
+      "Hold down on any empty background spot — gravity pull 🧲",
+      "New background! Double-click an empty spot for a color burst 💥",
+      "Catch & click the rare rainbow crystal falling behind 💎",
+      "Secret tip: type 'nati' on your keyboard and watch ✨",
     ],
   },
   bio: {

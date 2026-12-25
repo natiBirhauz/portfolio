@@ -79,6 +79,16 @@ interface ShockRing {
   hueShift: number;
 }
 
+interface ShootingComet {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  hue: number;
+}
+
 interface RainShape {
   x: number;
   y: number;
@@ -274,6 +284,7 @@ export default function LowPolyCanvas({
   const pulsesRef = useRef<SignalPulse[]>([]);
   const burstsRef = useRef<BurstParticle[]>([]);
   const ringsRef = useRef<ShockRing[]>([]);
+  const cometRef = useRef<ShootingComet | null>(null);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => { modeRef.current = mode; }, [mode]);
@@ -751,6 +762,7 @@ export default function LowPolyCanvas({
     let frameCount = 0;
     let lastFpsUpdate = lastTime;
     let lastAccentSync = lastTime;
+    let nextCometTime = lastTime + 9000 + Math.random() * 10000;
     let dynamicHue = liveColorRef.current.hueBase;
     let lowFpsStreak = 0;
     let hidden = document.visibilityState === "hidden";
@@ -1411,6 +1423,54 @@ export default function LowPolyCanvas({
 
       // LAYER 2: MIXED & RARE EASTER EGG 3D FALLING POLYHEDRA
       drawMixed3DRain(dt, lc, isPaused);
+
+      // LAYER 2.5: RARE AMBIENT SHOOTING COMET EASTER EGG
+      if (!isPaused && !cometRef.current && time >= nextCometTime) {
+        const fromLeft = Math.random() < 0.5;
+        cometRef.current = {
+          x: fromLeft ? -40 : width + 40,
+          y: height * (0.08 + Math.random() * 0.35),
+          vx: (fromLeft ? 1 : -1) * (540 + Math.random() * 260),
+          vy: 120 + Math.random() * 110,
+          life: 0,
+          maxLife: 1.45,
+          hue: (lc.hueBase + 40) % 360,
+        };
+        nextCometTime = time + 16000 + Math.random() * 14000;
+      }
+
+      if (cometRef.current) {
+        const c = cometRef.current;
+        if (!isPaused) {
+          c.life += dt;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+        }
+        const progress = c.life / c.maxLife;
+        if (progress >= 1 || c.x < -160 || c.x > width + 160 || c.y > height + 100) {
+          cometRef.current = null;
+        } else {
+          const alpha = Math.sin(progress * Math.PI) * 0.85;
+          const tailX = c.x - c.vx * 0.16;
+          const tailY = c.y - c.vy * 0.16;
+          const grad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
+          grad.addColorStop(0, `hsla(${c.hue | 0}, 95%, 82%, ${alpha.toFixed(2)})`);
+          grad.addColorStop(0.4, `hsla(${c.hue | 0}, 90%, 60%, ${(alpha * 0.45).toFixed(2)})`);
+          grad.addColorStop(1, `hsla(${c.hue | 0}, 90%, 60%, 0)`);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // LAYER 3: INTERACTIVE CLICK SHOCKWAVES & COLOR BURST SPARKS
       if (ringsRef.current.length > 0) {

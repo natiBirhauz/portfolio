@@ -113,8 +113,10 @@ export default function Home() {
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
-  // Copy email state
+  // Copy email state + Secret keyboard Easter Egg toast
   const [emailCopied, setEmailCopied] = useState(false);
+  const [secretToast, setSecretToast] = useState<string | null>(null);
+  const secretTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore saved preferences
   useEffect(() => {
@@ -170,8 +172,61 @@ export default function Home() {
   useEffect(() => {
     return () => {
       if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
+      if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
     };
   }, []);
+
+  // Secret keyboard Easter Egg: typing "nati" or "נתי" outside inputs triggers rainbow firework overdrive!
+  useEffect(() => {
+    let buffer = "";
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key.length !== 1) return;
+      buffer = (buffer + e.key.toLowerCase()).slice(-8);
+
+      if (buffer.endsWith("nati") || buffer.endsWith("נתי")) {
+        buffer = "";
+        setAltAvatar(true);
+        setDynamicColors(true);
+        setCanvasEffects((prev) => ({ ...prev, glow: true }));
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        [
+          { x: w * 0.25, y: h * 0.32, delay: 0 },
+          { x: w * 0.75, y: h * 0.35, delay: 180 },
+          { x: w * 0.5, y: h * 0.28, delay: 360 },
+        ].forEach(({ x, y, delay }) => {
+          setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent("canvas-avatar-burst", {
+                detail: { x, y, celebratory: true },
+              })
+            );
+          }, delay);
+        });
+
+        setSecretToast(
+          t.nav.about === "אודות"
+            ? "⚡ מצב NATI OVERDRIVE הופעל!"
+            : "⚡ NATI OVERDRIVE ACTIVATED!"
+        );
+        if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
+        secretTimerRef.current = setTimeout(() => setSecretToast(null), 3000);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [t.nav.about]);
 
   const handlePaletteSelect = useCallback((p: CanvasPalette) => {
     setDynamicColors(false);
@@ -209,7 +264,7 @@ export default function Home() {
     // Step 1 -> morph background to next geometry world
     // Step 2 -> 3D flip portrait + switch to next color palette
     // Step 3 -> morph background geometry again
-    // Step 4 -> flip to Neon Cyber-AI portrait + activate live Dynamic Color Flow + celebratory burst!
+    // Step 4 -> flip portrait + activate live Dynamic Color Flow + celebratory burst!
     if (step === 0) {
       setAltAvatar(true);
     } else if (step === 1) {
@@ -230,7 +285,7 @@ export default function Home() {
         return MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
       });
     } else if (step === 4) {
-      setAltAvatar(true);
+      setAltAvatar((v) => !v);
       setDynamicColors(true);
     }
   };
@@ -314,6 +369,20 @@ export default function Home() {
         onReset={handleCanvasReset}
       />
 
+      {/* Secret Overdrive Toast */}
+      <AnimatePresence>
+        {secretToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -16, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.94 }}
+            className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full border accent-surface bg-zinc-950/92 px-5 py-2 text-xs font-bold shadow-2xl backdrop-blur-md"
+          >
+            {secretToast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* CanvasUI Frame Layout */}
       <div className="relative mx-auto w-full max-w-6xl">
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 left-0 hidden md:block" />
@@ -389,13 +458,6 @@ export default function Home() {
                     />
                   </div>
                 </motion.div>
-
-                {/* Subtle shimmer cue on hover */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  <span className="rounded-full bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white/90 backdrop-blur-sm">
-                    ↻
-                  </span>
-                </div>
               </motion.button>
             </div>
           </Reveal>

@@ -30,7 +30,7 @@ const PROJECTS = [
     key: 0,
     index: "01",
     category: "ai" as const,
-    images: ["/datamap.png", "/previews/datamap-live-1.jpg", "/previews/datamap-3.jpg"],
+    images: ["/datamap.webp", "/previews/datamap-live-1.jpg", "/previews/datamap-3.jpg"],
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
     tags: ["Python", "FastAPI", "Next.js", "TensorFlow", "LangGraph", "RAG"],
@@ -42,7 +42,7 @@ const PROJECTS = [
     index: "02",
     category: "ai" as const,
     images: [
-      "/emotionflow.png",
+      "/emotionflow.webp",
       "/previews/emotionflow-live-1.jpg",
       "/previews/emotionflow-live-2.jpg",
       "/previews/emotionflow-3.jpg",
@@ -57,7 +57,7 @@ const PROJECTS = [
     key: 2,
     index: "03",
     category: "ai" as const,
-    images: ["/tmtza.png", "/previews/tmtza-live-1.jpg", "/previews/tmtza-2.jpg"],
+    images: ["/tmtza.webp", "/previews/tmtza-live-1.jpg", "/previews/tmtza-2.jpg"],
     link: "https://isr-aeli.vercel.app/",
     git: null,
     tags: ["Python", "PyTorch", "LangGraph", "AI Search", "Vercel"],
@@ -68,7 +68,7 @@ const PROJECTS = [
     key: 3,
     index: "04",
     category: "games" as const,
-    images: ["/ballstrike.png", "/previews/ballstrike-2.png", "/previews/ballstrike-3.png"],
+    images: ["/ballstrike.webp", "/previews/ballstrike-2.webp", "/previews/ballstrike-3.webp"],
     link: "https://natibirhauz.itch.io/ball-strike",
     git: "https://github.com/natiBirhauz/BallStrike",
     tags: ["C#", "Unity 3D", "Physics Engine", "M.Sc. Project"],
@@ -79,7 +79,7 @@ const PROJECTS = [
     key: 4,
     index: "05",
     category: "web" as const,
-    images: ["/openbars.png", "/previews/openbars-2.png", "/previews/openbars-3.png"],
+    images: ["/openbars.webp", "/previews/openbars-2.webp", "/previews/openbars-3.webp"],
     link: "https://open-tawny-mu.vercel.app",
     git: "https://github.com/natiBirhauz/Open",
     tags: ["React 19", "Leaflet", "Vite", "JavaScript", "Vercel"],
@@ -253,7 +253,7 @@ export default function Home() {
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
-  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3) + Full-Screen Arcade + Glitch + Reset Splash + Meteor Ambiance
+  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3) + Full-Screen Arcade + Glitch + Reset Splash
   const [emailCopied, setEmailCopied] = useState(false);
   const [bannerToast, setBannerToast] = useState<string | null>(null);
   const [activeGame, setActiveGame] = useState<ActiveArcadeGame>("none");
@@ -261,7 +261,6 @@ export default function Home() {
   const [glitchKey, setGlitchKey] = useState(0);
   const [splashTrigger, setSplashTrigger] = useState(0);
   const [roleIdx, setRoleIdx] = useState(0);
-  const [idleAtmosphere, setIdleAtmosphere] = useState(false);
   const preGameModeRef = useRef<CanvasAIMode | null>(null);
   const rareCatchRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -288,17 +287,16 @@ export default function Home() {
     return () => clearInterval(iv);
   }, []);
 
-  // #1 + #15 — Full-Screen Arcade Switcher (auto-switches to Stars & restores previous mode on exit!)
+  // Full-Screen Arcade Switcher (auto-switches world for Stars/Neural & restores cleanly on exit!)
   const handleSelectGame = useCallback(
     (game: ActiveArcadeGame) => {
-      setIdleAtmosphere(false);
       if (game !== "none") {
         setCanvasPaused(false);
-        if (game === "stars") {
+        if (game === "stars" || game === "neural") {
           if (preGameModeRef.current === null) {
             preGameModeRef.current = canvasMode;
           }
-          handleModeChange("stars");
+          handleModeChange(game === "stars" ? "stars" : "neural");
         } else if (preGameModeRef.current !== null) {
           handleModeChange(preGameModeRef.current);
           preGameModeRef.current = null;
@@ -445,7 +443,7 @@ export default function Home() {
     };
   }, []);
 
-  // Always-on ambient Rare Crystal Hunt (1/3 -> 3/3) + Idle Midnight Meteor Ambiance
+  // Always-on ambient Rare Crystal Hunt (1/3 -> 3/3)
   useEffect(() => {
     const onRareCatch = () => {
       rareCatchRef.current += 1;
@@ -461,16 +459,9 @@ export default function Home() {
       }
     };
 
-    const onIdleChange = (e: Event) => {
-      const detail = (e as CustomEvent<{ idle: boolean }>).detail;
-      setIdleAtmosphere(Boolean(detail?.idle));
-    };
-
     window.addEventListener("canvas-rare-catch", onRareCatch);
-    window.addEventListener("canvas-idle-change", onIdleChange);
     return () => {
       window.removeEventListener("canvas-rare-catch", onRareCatch);
-      window.removeEventListener("canvas-idle-change", onIdleChange);
     };
   }, [isHe, showTopToast, triggerFireworksShow]);
 
@@ -537,7 +528,7 @@ export default function Home() {
           handleSurprise();
           break;
         case "game":
-          if (action.value === "stars" || action.value === "defender") {
+          if (action.value === "stars" || action.value === "defender" || action.value === "neural") {
             handleSelectGame(action.value);
           } else {
             handleSelectGame("defender");
@@ -727,11 +718,12 @@ export default function Home() {
         gameRestartSignal={gameRestartSignal}
       />
 
-      {/* #1 + #15 — Full-Screen Arcade Launcher & Live Game Switcher */}
+      {/* Full-Screen Arcade Launcher & Live Game Switcher */}
       <ArcadeHub
         activeGame={activeGame}
         onSelectGame={handleSelectGame}
         onRestart={() => setGameRestartSignal((s) => s + 1)}
+        isDesktop={hasFinePointer}
       />
 
       {/* Single Clean Background Customization Panel (hidden during full-screen game play) */}
@@ -774,14 +766,10 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* CanvasUI Frame Layout — smoothly glides away during full-screen games & dims peacefully during Midnight Meteor Shower */}
+      {/* CanvasUI Frame Layout — ALWAYS z-10 above canvas (z-0), ZERO stacking-context inversion or accidental fading! */}
       <div
-        className={`relative mx-auto w-full max-w-6xl transition-all duration-700 ${
-          activeGame !== "none"
-            ? "pointer-events-none scale-[0.96] opacity-0"
-            : idleAtmosphere
-            ? "opacity-25"
-            : "opacity-100 scale-100"
+        className={`relative z-10 mx-auto w-full max-w-6xl transition-opacity duration-300 ${
+          activeGame !== "none" ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
       >
         <div aria-hidden="true" className="landing-rail absolute inset-y-0 left-0 hidden md:block" />
@@ -851,7 +839,7 @@ export default function Home() {
                     className="absolute inset-0 h-full w-full"
                   >
                     <Image
-                      src="/Picture.png"
+                      src="/Picture.webp"
                       alt="נתנאל בירהאוז"
                       width={208}
                       height={208}
@@ -1304,8 +1292,8 @@ export default function Home() {
         </section>
 
         {/* MINIMAL FOOTER */}
-        <footer className="relative z-10 canvas-section-divider py-8 px-4 sm:px-8 pb-20 sm:pb-10">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+        <footer className="relative z-10 canvas-section-divider py-8 px-4 sm:px-8 pb-24">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-zinc-500">
             <span>
               © {new Date().getFullYear()} {t.hero.title} · {t.footer.builtWith}
             </span>

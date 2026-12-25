@@ -117,10 +117,14 @@ export function describeBotAction(action: BotAction, isHe: boolean): string {
     case "game":
       return isHe
         ? action.value === "stars"
-          ? "משחק כוכבים NB הופעל ✨"
+          ? "משחק Star Combo הופעל ✨"
+          : action.value === "neural"
+          ? "משחק Neural Path הופעל 🧠"
           : "משחק Polygon Defender הופעל 🎯"
         : action.value === "stars"
-        ? "Launched Star NB Game ✨"
+        ? "Launched Star Combo ✨"
+        : action.value === "neural"
+        ? "Launched Neural Path 🧠"
         : "Launched Polygon Defender 🎯";
     case "lang":
       return action.value === "en" ? "Switched to English" : "עברתי לעברית";

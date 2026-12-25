@@ -10,13 +10,20 @@ interface Options {
 export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
   options: Options = {}
 ) {
-  const { threshold = 0.08, once = true } = options;
+  const { threshold = 0.05, once = true } = options;
   const ref = useRef<T>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+
+    // Immediately show if already inside or above viewport on refresh / anchor jump
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 1.05) {
+      setVisible(true);
+      if (once) return;
+    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -27,7 +34,7 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
           setVisible(false);
         }
       },
-      { threshold }
+      { threshold, rootMargin: "0px 0px 80px 0px" }
     );
 
     observer.observe(el);

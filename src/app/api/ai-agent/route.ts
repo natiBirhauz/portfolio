@@ -2,10 +2,35 @@ import { AGENT_DOCS, AgentDoc } from "./docs";
 import SYSTEM_PROMPT from "./systemPrompt";
 
 const RATE_LIMIT_MAP: Map<string, number[]> = new Map();
-const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || "25", 10);
+const MAX_MSGS = parseInt(process.env.MAX_MSGS_PER_IP || "12", 10);
 const WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(60 * 60 * 1000), 10);
-const MAX_HISTORY_MESSAGES = 12;
-const MAX_CHAR_PER_MESSAGE = 1200;
+const MAX_DAILY_LLM_CALLS = parseInt(process.env.MAX_DAILY_LLM_CALLS || "150", 10);
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_CHAR_PER_MESSAGE = 450;
+
+// Hard global daily LLM budget guard so nobody can ever drain your Gemini / OpenAI tokens!
+const DAILY_LLM_BUDGET = { day: "", count: 0 };
+
+function tryConsumeDailyLlmBudget(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (DAILY_LLM_BUDGET.day !== today) {
+    DAILY_LLM_BUDGET.day = today;
+    DAILY_LLM_BUDGET.count = 0;
+  }
+  if (DAILY_LLM_BUDGET.count >= MAX_DAILY_LLM_CALLS) {
+    return false;
+  }
+  DAILY_LLM_BUDGET.count += 1;
+  return true;
+}
+
+function isZeroTokenLocalFastPath(query: string): boolean {
+  const q = query.toLowerCase().trim();
+  if (/^(hi|hello|hey|שלום|היי|אהלן|תודה|תודה רבה|מגניב|אלוף|אהבתי|וואו|thanks|thank you|cool|awesome)(\s|!|\?|\.)*$/i.test(q)) {
+    return true;
+  }
+  return /שנה|תשנה|החלף|תחליף|תעביר|תעבור|הפעל|תפעיל|גלול|פתח|תפתח|הפתע|הגרל|בוא נשחק|משחק ארקייד|משחק כוכבים|neural path|change|switch|scroll|surprise|play game|arcade|boom|בום|פיצוץ|זיקוקים/.test(q);
+}
 
 type Message = { role: "user" | "assistant" | "system"; content: string };
 
@@ -123,18 +148,22 @@ function generateLocalAnswer(
     }
 
     // Mini-games launcher
-    if (/משחק כוכבים|קונסטלצ|constellation|star game/.test(q)) {
+    if (/neural path|משחק נוירונים|נתיב נוירונים/.test(q)) {
+      actions.push("[[ACTION:game:neural]]");
+      notesHe.push("הפעלתי את משחק ה-Neural Path");
+      notesEn.push("launched the Neural Path game");
+    } else if (/משחק כוכבים|star combo|קונסטלצ|constellation|star game/.test(q)) {
       actions.push("[[ACTION:game:stars]]");
-      notesHe.push("הפעלתי את משחק הכוכבים NB");
-      notesEn.push("launched the Connect-the-Stars NB game");
+      notesHe.push("הפעלתי את משחק ה-Star Combo");
+      notesEn.push("launched Star Combo");
     } else if (
       /בוא נשחק|הפעל משחק|פתח משחק|משחק ארקייד|polygon defender|play a game|launch game|start game|arcade/.test(
         q
       )
     ) {
       actions.push("[[ACTION:game:defender]]");
-      notesHe.push("הפעלתי את משחק ה-Polygon Defender על הרקע");
-      notesEn.push("launched Polygon Defender right on the canvas");
+      notesHe.push("הפעלתי את משחק ה-Polygon Defender (Roguelike)");
+      notesEn.push("launched Polygon Defender Roguelike");
     }
 
     // Colors (7 real palettes + smart synonyms for every common color!)
@@ -822,6 +851,13 @@ export async function POST(req: Request) {
 
     const retrieved = retrieveRelevant(query);
     const isHebrew = /[\u0590-\u05FF]/.test(query);
+
+    // Zero-Token Fast-Path: UI control commands, games, and greetings run locally for FREE (0 API tokens!)
+    if (isZeroTokenLocalFastPath(query)) {
+      const localFast = generateLocalAnswer(query, messages, retrieved);
+      return streamLocalResponse(localFast);
+    }
+
     const contextText = retrieved
       .map((r) => `- ${r.title}: ${isHebrew ? r.textHe : r.textEn}`)
       .join("\n");
@@ -829,9 +865,10 @@ export async function POST(req: Request) {
 
     const GEMINI_KEY = process.env.GEMINI_API_KEY;
     const OPENAI_KEY = process.env.OPENAI_API_KEY;
+    const hasDailyBudget = (GEMINI_KEY || OPENAI_KEY) ? tryConsumeDailyLlmBudget() : false;
 
-    // Tier 1 & 2: Google Gemini (up-to-date fast models)
-    if (GEMINI_KEY) {
+    // Tier 1 & 2: Google Gemini (strictly capped at 320 output tokens + daily budget guard!)
+    if (GEMINI_KEY && hasDailyBudget) {
       const geminiContents = messages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.content }],
@@ -843,7 +880,7 @@ export async function POST(req: Request) {
             ? geminiContents
             : [{ role: "user", parts: [{ text: query || "Hello" }] }],
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        generationConfig: { maxOutputTokens: 1024, temperature: 0.65 },
+        generationConfig: { maxOutputTokens: 320, temperature: 0.6 },
       };
 
       const modelsToTry = ["gemini-2.5-flash", "gemini-2.0-flash"];
@@ -876,8 +913,8 @@ export async function POST(req: Request) {
       }
     }
 
-    // Tier 3: OpenAI Fallback
-    if (OPENAI_KEY) {
+    // Tier 3: OpenAI Fallback (strictly capped at 320 output tokens + daily budget guard!)
+    if (OPENAI_KEY && hasDailyBudget) {
       try {
         const outMessages: Message[] = [{ role: "system", content: systemPrompt }, ...messages];
         const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -886,7 +923,13 @@ export async function POST(req: Request) {
             "Content-Type": "application/json",
             Authorization: `Bearer ${OPENAI_KEY}`,
           },
-          body: JSON.stringify({ model: "gpt-4o-mini", messages: outMessages, stream: true }),
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: outMessages,
+            max_tokens: 320,
+            temperature: 0.6,
+            stream: true,
+          }),
           signal: AbortSignal.any([req.signal, AbortSignal.timeout(9000)]),
         });
 

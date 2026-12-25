@@ -29,10 +29,25 @@ export default function ProjectModal({ project, onClose }: Props) {
   const { lang, t } = useLang();
   const isHe = lang === "he";
   const [imgIdx, setImgIdx] = useState(0);
+  const [canZoom, setCanZoom] = useState(false);
+  const [lens, setLens] = useState<{ active: boolean; x: number; y: number; px: number; py: number }>({
+    active: false,
+    x: 0,
+    y: 0,
+    px: 50,
+    py: 50,
+  });
 
   useEffect(() => {
     setImgIdx(0);
+    setLens((l) => ({ ...l, active: false }));
   }, [project?.index]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setCanZoom(window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768);
+    }
+  }, []);
 
   useEffect(() => {
     if (!project) return;
@@ -53,6 +68,16 @@ export default function ProjectModal({ project, onClose }: Props) {
   }, [project, onClose]);
 
   const currentImg = project?.images[imgIdx] || project?.images[0] || "";
+
+  const handleBannerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canZoom) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const px = Math.min(100, Math.max(0, (x / rect.width) * 100));
+    const py = Math.min(100, Math.max(0, (y / rect.height) * 100));
+    setLens({ active: true, x, y, px, py });
+  };
 
   return (
     <AnimatePresence>
@@ -77,8 +102,14 @@ export default function ProjectModal({ project, onClose }: Props) {
               boxShadow: "0 30px 80px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.1)",
             }}
           >
-            {/* Interactive Multi-Screenshot Banner */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-zinc-900">
+            {/* Interactive Multi-Screenshot Banner + #18 Live Magnifying Glass Lens (Desktop) */}
+            <div
+              onMouseMove={handleBannerMove}
+              onMouseLeave={() => setLens((l) => ({ ...l, active: false }))}
+              className={`relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-zinc-900 ${
+                canZoom ? "cursor-zoom-in" : ""
+              }`}
+            >
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentImg}
@@ -97,13 +128,32 @@ export default function ProjectModal({ project, onClose }: Props) {
                   />
                 </motion.div>
               </AnimatePresence>
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/25 to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/25 to-transparent" />
+
+              {/* #18 — Crisp 2.2x Magnifying Lens following cursor */}
+              {canZoom && lens.active && currentImg && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-30 h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-2xl"
+                  style={{
+                    left: lens.x,
+                    top: lens.y,
+                    borderColor: "var(--accent-light)",
+                    backgroundImage: `url(${currentImg})`,
+                    backgroundRepeat: "no-repeat",
+                    backgroundSize: "240% 240%",
+                    backgroundPosition: `${lens.px}% ${lens.py}%`,
+                    boxShadow: "0 12px 34px rgba(0,0,0,0.85), 0 0 18px rgba(var(--accent-rgb), 0.45)",
+                  }}
+                />
+              )}
 
               <button
                 type="button"
                 onClick={onClose}
+                onMouseEnter={() => setLens((l) => ({ ...l, active: false }))}
                 aria-label={isHe ? "סגור" : "Close"}
-                className="absolute top-3.5 end-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
+                className="absolute top-3.5 end-3.5 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -111,11 +161,11 @@ export default function ProjectModal({ project, onClose }: Props) {
                 </svg>
               </button>
 
-              {/* Screenshot switcher controls when multiple views exist */}
               {project.images.length > 1 && (
                 <div
                   dir="ltr"
-                  className="absolute top-3.5 start-3.5 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-1 backdrop-blur-md"
+                  onMouseEnter={() => setLens((l) => ({ ...l, active: false }))}
+                  className="absolute top-3.5 start-3.5 z-40 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-1 backdrop-blur-md"
                 >
                   <button
                     type="button"
@@ -149,7 +199,7 @@ export default function ProjectModal({ project, onClose }: Props) {
                 </div>
               )}
 
-              <div className="absolute bottom-4 inset-x-5 sm:inset-x-7">
+              <div className="pointer-events-none absolute bottom-4 inset-x-5 sm:inset-x-7">
                 <span className="font-mono text-xs font-semibold accent-text">
                   {project.index} · {project.highlight}
                 </span>
@@ -184,7 +234,6 @@ export default function ProjectModal({ project, onClose }: Props) {
                 </div>
               </div>
 
-              {/* Tech Tags */}
               <div className="flex flex-wrap gap-1.5">
                 {project.tags.map((tag) => (
                   <span
@@ -196,7 +245,6 @@ export default function ProjectModal({ project, onClose }: Props) {
                 ))}
               </div>
 
-              {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
                 {!project.hideViewProject && (
                   <a

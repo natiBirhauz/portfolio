@@ -10,39 +10,46 @@ import LowPolyCanvas, {
   CanvasDensity,
   CanvasEffects,
   CanvasPalette,
+  ClickFxMode,
+  DEFAULT_RAIN_CONFIG,
+  RainConfig,
 } from "./components/LowPolyCanvas";
 import CanvasAIDock from "./components/CanvasAIDock";
-import CommandPalette from "./components/CommandPalette";
 import { applyPaletteTheme } from "./lib/themePalettes";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
-const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v1";
+const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v2";
+
+type ProjectCategory = "all" | "ai" | "web" | "games";
 
 const PROJECTS = [
   {
     key: 0,
     index: "01",
+    category: "ai" as const,
     image: "/datamap.png",
     link: "https://data-map-beta.vercel.app/",
     git: "https://github.com/natiBirhauz/DataMap",
-    tags: ["Python", "TensorFlow", "LangGraph", "RAG", "Vercel", "AI/ML Engineer"],
+    tags: ["Python", "FastAPI", "Next.js", "TensorFlow", "LangGraph", "RAG", "Vercel", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
   },
   {
     key: 1,
     index: "02",
+    category: "ai" as const,
     image: "/emotionflow.png",
     link: "https://emotion-flow-llm-six.vercel.app/",
     git: "https://github.com/natiBirhauz/EmotionFlow-LLM",
-    tags: ["Python", "JavaScript", "LangGraph", "LLMs", "AI/ML Engineer"],
+    tags: ["Python", "JavaScript", "LangGraph", "LLMs", "Vercel", "AI/ML Engineer"],
     download: null,
     hideViewProject: false,
   },
   {
     key: 2,
     index: "03",
+    category: "ai" as const,
     image: "/tmtza.png",
     link: "https://isr-aeli.vercel.app/",
     git: null,
@@ -53,20 +60,22 @@ const PROJECTS = [
   {
     key: 3,
     index: "04",
+    category: "games" as const,
     image: "/ballstrike.png",
     link: "https://natibirhauz.itch.io/ball-strike",
     git: "https://github.com/natiBirhauz/BallStrike",
-    tags: ["C#", "Unity 3D", "Physics Engine", "Game Developer", "M.Sc. Project"],
+    tags: ["C#", "Unity 3D", "Game Developer", "M.Sc. Project"],
     download: "https://natibirhauz.itch.io/ball-strike",
     hideViewProject: true,
   },
   {
     key: 4,
     index: "05",
+    category: "web" as const,
     image: "/openbars.png",
     link: "https://open-tawny-mu.vercel.app",
     git: "https://github.com/natiBirhauz/Open",
-    tags: ["JavaScript", "HTML", "CSS", "Git", "Vercel", "Programmer"],
+    tags: ["React", "JavaScript", "HTML", "CSS", "Git", "Vercel", "Programmer"],
     download: null,
     hideViewProject: false,
   },
@@ -84,13 +93,16 @@ const normalize = (s: string) => s.toLowerCase().trim();
 export default function Home() {
   const { t } = useLang();
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<ProjectCategory>("all");
+
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
   const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
   const [dynamicColors, setDynamicColors] = useState(false);
   const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>("medium");
   const [canvasEffects, setCanvasEffects] = useState<CanvasEffects>(DEFAULT_EFFECTS);
   const [wireframeMode, setWireframeMode] = useState(false);
-  const [show3DRain, setShow3DRain] = useState(true);
+  const [rainConfig, setRainConfig] = useState<RainConfig>(DEFAULT_RAIN_CONFIG);
+  const [clickFx, setClickFx] = useState<ClickFxMode>("burst");
   const [canvasPaused, setCanvasPaused] = useState(false);
   const [autoEcoNotice, setAutoEcoNotice] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
@@ -115,7 +127,8 @@ export default function Home() {
         if (saved.density) setCanvasDensity(saved.density);
         if (saved.effects) setCanvasEffects({ ...DEFAULT_EFFECTS, ...saved.effects });
         if (typeof saved.wireframeMode === "boolean") setWireframeMode(saved.wireframeMode);
-        if (typeof saved.show3DRain === "boolean") setShow3DRain(saved.show3DRain);
+        if (saved.rainConfig) setRainConfig({ ...DEFAULT_RAIN_CONFIG, ...saved.rainConfig });
+        if (saved.clickFx) setClickFx(saved.clickFx);
         restored = true;
       }
     } catch {
@@ -124,16 +137,17 @@ export default function Home() {
 
     if (prefersReduced) {
       setCanvasDensity("low");
-      setShow3DRain(false);
+      setRainConfig((prev) => ({ ...prev, enabled: false }));
       setCanvasPaused(true);
     } else if (!restored && (isMobile || cores <= 4)) {
       setCanvasDensity("low");
+      setRainConfig((prev) => ({ ...prev, amount: "low" }));
     }
 
     setHydrated(true);
   }, []);
 
-  // Persist user Canvas preferences cleanly
+  // Persist user Canvas preferences
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -146,11 +160,12 @@ export default function Home() {
           density: canvasDensity,
           effects: canvasEffects,
           wireframeMode,
-          show3DRain,
+          rainConfig,
+          clickFx,
         })
       );
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }, [
     hydrated,
@@ -160,7 +175,8 @@ export default function Home() {
     canvasDensity,
     canvasEffects,
     wireframeMode,
-    show3DRain,
+    rainConfig,
+    clickFx,
   ]);
 
   // Sync full-site CSS accent variables with selected palette
@@ -175,13 +191,13 @@ export default function Home() {
     setCanvasPalette(p);
   }, []);
 
-  const handleToggleDynamicColors = useCallback(() => {
-    setDynamicColors((prev) => !prev);
+  const handleRainChange = useCallback((patch: Partial<RainConfig>) => {
+    setRainConfig((prev) => ({ ...prev, ...patch }));
   }, []);
 
   const handleAutoEcoTrigger = useCallback(() => {
     setCanvasDensity("low");
-    setShow3DRain(false);
+    setRainConfig((prev) => ({ ...prev, amount: "low" }));
     setAutoEcoNotice(true);
   }, []);
 
@@ -195,7 +211,8 @@ export default function Home() {
     setCanvasDensity(isLowSpec ? "low" : "medium");
     setCanvasEffects(DEFAULT_EFFECTS);
     setWireframeMode(false);
-    setShow3DRain(!isLowSpec);
+    setRainConfig(isLowSpec ? { ...DEFAULT_RAIN_CONFIG, amount: "low" } : DEFAULT_RAIN_CONFIG);
+    setClickFx("burst");
     setCanvasPaused(false);
     setAutoEcoNotice(false);
     setResetSignal((s) => s + 1);
@@ -211,13 +228,8 @@ export default function Home() {
     setCanvasEffects((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const skillLabels: Record<string, string> = {
-    skills: t.skills.heading,
-    tools: t.skills.tools,
-    languages: t.skills.languages,
-  };
-
   const handleBadgeClick = (item: string) => {
+    setActiveCategory("all");
     const next = activeFilter === item ? null : item;
     setActiveFilter(next);
     if (next) {
@@ -228,12 +240,32 @@ export default function Home() {
     }
   };
 
+  const handleCategoryClick = (cat: ProjectCategory) => {
+    setActiveFilter(null);
+    setActiveCategory(cat);
+  };
+
+  const visibleProjects = PROJECTS.filter((p) => {
+    if (activeCategory !== "all" && p.category !== activeCategory) return false;
+    return true;
+  });
+
   const isHighlighted = (tags: readonly string[]) =>
     activeFilter === null || tags.some((tag) => normalize(tag) === normalize(activeFilter));
 
+  const hasFilterMatch =
+    activeFilter === null || visibleProjects.some((p) => isHighlighted(p.tags));
+
+  const categoryTabs: { id: ProjectCategory; label: string }[] = [
+    { id: "all", label: t.projects.categories.all },
+    { id: "ai", label: t.projects.categories.ai },
+    { id: "web", label: t.projects.categories.web },
+    { id: "games", label: t.projects.categories.games },
+  ];
+
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* Unified High-Performance Low-Poly + Dynamic Color Flow + 3D Wireframe Rain Engine */}
+      {/* Unified 6-World Low-Poly + 3D Falling Shapes + Interactive Click FX Engine */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
@@ -241,36 +273,21 @@ export default function Home() {
         density={canvasDensity}
         effects={canvasEffects}
         wireframeOnly={wireframeMode}
-        show3DRain={show3DRain}
+        rainConfig={rainConfig}
+        clickFx={clickFx}
         paused={canvasPaused}
         resetSignal={resetSignal}
         onAutoEcoTrigger={handleAutoEcoTrigger}
       />
 
-      {/* Command Palette (Ctrl+K / Cmd+K) */}
-      <CommandPalette
-        onModeChange={setCanvasMode}
-        onPaletteChange={handlePaletteSelect}
-        dynamicColors={dynamicColors}
-        onToggleDynamicColors={handleToggleDynamicColors}
-        density={canvasDensity}
-        onDensityChange={(d) => {
-          setCanvasDensity(d);
-          setAutoEcoNotice(false);
-        }}
-        paused={canvasPaused}
-        onTogglePaused={() => setCanvasPaused((prev) => !prev)}
-        onResetCanvas={handleCanvasReset}
-      />
-
-      {/* Simplified Canvas Studio Dock */}
+      {/* Clean 3-Tab Background Studio */}
       <CanvasAIDock
         activeMode={canvasMode}
         onModeChange={setCanvasMode}
         palette={canvasPalette}
         onPaletteChange={handlePaletteSelect}
         dynamicColors={dynamicColors}
-        onToggleDynamicColors={handleToggleDynamicColors}
+        onToggleDynamicColors={() => setDynamicColors((prev) => !prev)}
         density={canvasDensity}
         onDensityChange={(d) => {
           setCanvasDensity(d);
@@ -280,8 +297,10 @@ export default function Home() {
         onToggleEffect={handleToggleEffect}
         wireframeMode={wireframeMode}
         onToggleWireframe={() => setWireframeMode((prev) => !prev)}
-        show3DRain={show3DRain}
-        onToggle3DRain={() => setShow3DRain((prev) => !prev)}
+        rainConfig={rainConfig}
+        onRainChange={handleRainChange}
+        clickFx={clickFx}
+        onClickFxChange={setClickFx}
         paused={canvasPaused}
         onTogglePaused={() => setCanvasPaused((prev) => !prev)}
         onReset={handleCanvasReset}
@@ -309,7 +328,7 @@ export default function Home() {
                 >
                   <Image
                     src="/Picture.png"
-                    alt="Netanel Birhauz"
+                    alt="נתנאל בירהאוז"
                     width={208}
                     height={208}
                     className="object-cover"
@@ -321,13 +340,13 @@ export default function Home() {
           </Reveal>
 
           <Reveal direction="up" delay={150}>
-            <h1 className="text-[clamp(2.3rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.06] text-white">
+            <h1 className="text-[clamp(2.3rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.08] text-white">
               {t.hero.title}
             </h1>
           </Reveal>
 
           <Reveal direction="up" delay={200}>
-            <p className="mt-3.5 font-mono text-sm sm:text-lg accent-text tracking-tight">
+            <p className="mt-3 text-base sm:text-xl font-medium accent-text tracking-tight">
               {t.hero.subtitle}
             </p>
           </Reveal>
@@ -368,13 +387,13 @@ export default function Home() {
 
           {/* Bio Card */}
           <Reveal direction="up" delay={400} className="w-full max-w-3xl mt-12">
-            <div className="relative rounded-2xl border border-white/12 bg-zinc-950/82 p-6 sm:p-10 backdrop-blur-md text-center shadow-2xl">
+            <div className="relative rounded-2xl border border-white/12 bg-zinc-950/84 p-6 sm:p-10 backdrop-blur-md text-center shadow-2xl">
               <span className="canvas-crosshair -top-[6px] -left-[6px]" />
               <span className="canvas-crosshair -top-[6px] -right-[6px]" />
               <span className="canvas-crosshair -bottom-[6px] -left-[6px]" />
               <span className="canvas-crosshair -bottom-[6px] -right-[6px]" />
 
-              <div className="font-mono text-xs tracking-widest accent-text uppercase mb-2.5">
+              <div className="text-xs font-semibold tracking-wider accent-text uppercase mb-2.5">
                 {t.bio.greeting}
               </div>
 
@@ -393,7 +412,7 @@ export default function Home() {
                 </p>
                 <p>
                   {t.bio.line3a}{" "}
-                  <span className="font-semibold text-zinc-100">{t.bio.line3b}</span>.{" "}
+                  <span className="font-semibold text-zinc-100">{t.bio.line3b}</span> ·{" "}
                   <span className="font-semibold accent-text">{t.bio.line4a}</span>{" "}
                   {t.bio.line4b}
                 </p>
@@ -426,11 +445,7 @@ export default function Home() {
         </section>
 
         {/* SKILLS SPOTLIGHT */}
-        <SkillSpotlight
-          onBadgeClick={handleBadgeClick}
-          activeFilter={activeFilter}
-          skillLabels={skillLabels}
-        />
+        <SkillSpotlight onBadgeClick={handleBadgeClick} activeFilter={activeFilter} />
 
         {/* PROJECTS */}
         <section
@@ -440,7 +455,7 @@ export default function Home() {
           <span className="canvas-crosshair -top-[6px] left-0" />
           <span className="canvas-crosshair -top-[6px] right-0" />
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
               <p className="font-mono text-xs tracking-widest uppercase accent-text mb-2">
                 {t.projects.eyebrow}
@@ -450,25 +465,62 @@ export default function Home() {
               </h2>
             </div>
 
-            {activeFilter && (
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-zinc-400">{t.projects.filtering}</span>
-                <span className="rounded-full border accent-surface px-3 py-1 font-mono text-xs">
-                  {activeFilter}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter(null)}
-                  className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
-                >
-                  {t.projects.clear}
-                </button>
-              </div>
-            )}
+            {/* 1-Click Category Filter Pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              {categoryTabs.map((cat) => {
+                const selected = activeCategory === cat.id && !activeFilter;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleCategoryClick(cat.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      selected
+                        ? "accent-chip-active shadow-sm"
+                        : "border border-white/12 bg-zinc-950/75 text-zinc-300 hover:border-white/25 hover:text-white"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+
+              {activeFilter && (
+                <div className="flex items-center gap-2 ms-1">
+                  <span className="rounded-full border accent-surface px-3 py-1 font-mono text-xs">
+                    {activeFilter}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveFilter(null)}
+                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+                  >
+                    {t.projects.clear}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
+          {!hasFilterMatch && activeFilter && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/12 bg-zinc-950/82 px-5 py-3.5 text-sm text-zinc-300 backdrop-blur-md">
+              <span>
+                {t.nav.about === "אודות"
+                  ? `הניסיון ב-${activeFilter} מגיע ממערכות ארגוניות, תואר ומילואים — מוזמן לשאול את NATI-BOT לפרטים!`
+                  : `Experience with ${activeFilter} comes from enterprise, defense & academic systems — ask NATI-BOT for details!`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveFilter(null)}
+                className="rounded-full border accent-surface px-3.5 py-1 text-xs font-semibold cursor-pointer"
+              >
+                {t.projects.clear}
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {PROJECTS.map((project, idx) => {
+            {visibleProjects.map((project, idx) => {
               const highlighted = isHighlighted(project.tags);
               const delays = [0, 100, 200, 300] as const;
 
@@ -479,7 +531,7 @@ export default function Home() {
                     transition={{ type: "spring", stiffness: 300, damping: 22 }}
                     className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full ${
                       highlighted
-                        ? "border-white/14 bg-zinc-950/85 accent-hover-border hover:bg-zinc-950/92"
+                        ? "border-white/14 bg-zinc-950/86 accent-hover-border hover:bg-zinc-950/94"
                         : "border-white/5 bg-zinc-950/45 opacity-45"
                     }`}
                     style={{
@@ -492,11 +544,11 @@ export default function Home() {
                     <span className="canvas-crosshair -top-[6px] -right-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
 
                     <div>
-                      <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3 mb-4">
                         <span className="font-mono text-xs font-semibold accent-text">
-                          {project.index} {"//"} PROJECT
+                          {project.index} · {t.projectList[project.key].highlight}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span className="h-1.5 w-1.5 rounded-full accent-dot" />
                           <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                             {t.projects.verified}
@@ -518,7 +570,7 @@ export default function Home() {
                             sizes="(max-width: 768px) 100vw, 50vw"
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-30 transition-opacity" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-55 group-hover:opacity-25 transition-opacity" />
                         </div>
                       </a>
 
@@ -526,7 +578,7 @@ export default function Home() {
                         <h3 className="text-xl font-bold tracking-tight text-white">
                           {t.projectList[project.key].title}
                         </h3>
-                        <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
+                        <p className="mt-2 text-sm text-zinc-300/90 leading-relaxed">
                           {t.projectList[project.key].description}
                         </p>
                       </div>
@@ -730,14 +782,14 @@ export default function Home() {
 
         {/* MINIMAL FOOTER */}
         <footer className="relative z-10 canvas-section-divider py-8 px-4 sm:px-8 pb-20 sm:pb-10">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500 font-mono">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <span>
-              © {new Date().getFullYear()} Netanel Birhauz · {t.footer.builtWith}
+              © {new Date().getFullYear()} {t.hero.title} · {t.footer.builtWith}
             </span>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="rounded-full border border-white/10 bg-zinc-950/70 px-3.5 py-1.5 text-zinc-300 accent-hover-border hover:text-white transition-colors cursor-pointer"
+              className="rounded-full border border-white/10 bg-zinc-950/75 px-3.5 py-1.5 text-zinc-300 accent-hover-border hover:text-white transition-colors cursor-pointer"
             >
               ↑ {t.footer.backToTop}
             </button>

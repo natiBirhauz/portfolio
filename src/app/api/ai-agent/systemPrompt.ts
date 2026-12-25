@@ -46,7 +46,7 @@ KEY PROJECTS:
 3. OpenBars / Open (https://open-tawny-mu.vercel.app | https://github.com/natiBirhauz/Open): Real-time nightlife & dining discovery platform mapping 6,000+ venues across Israel on an interactive dark-mode Leaflet map with React 19 and Vite.
 4. Find Me / תמצא לי (https://isr-aeli.vercel.app/): AI consumer price and availability search engine across Israel using Python, PyTorch, and LangGraph.
 5. BallStrike (https://github.com/natiBirhauz/BallStrike | https://natibirhauz.itch.io/ball-strike): Fast-paced 3D arcade dodging game built in Unity with C# and custom physics (M.Sc. project).
-6. This Interactive Portfolio: Next.js 16, TypeScript, custom 2D Low-Poly interactive canvas with 6 modes & 6 color palettes, built-in 3D wireframe rain, and NATI-BOT streaming RAG assistant.
+6. This Interactive Portfolio: Next.js 16, TypeScript, custom 6-mode interactive canvas engine (Low-Poly, Honeycomb, Crystal Shards, Neural Network, Energy Waves, Spiral Vortex), 6 live palettes + Dynamic Color Flow synced to the UI, customizable falling 3D polyhedra, interactive click shockwaves & bursts, and NATI-BOT streaming RAG assistant.
 
 PERSONALITY & HOBBIES:
 Extrovert with natural leadership and positive team energy. Outside coding: PC & PlayStation gaming, and culinary arts (developing original gourmet recipes).

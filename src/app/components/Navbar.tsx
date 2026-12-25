@@ -37,22 +37,12 @@ function LiveFpsBadge() {
   return (
     <div
       dir="ltr"
-      title={
-        telemetry.paused
-          ? "Background animation paused"
-          : `${telemetry.fps} FPS • ${telemetry.polygonCount} polygons`
-      }
-      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-950/65 px-2.5 py-1 font-mono text-[10px] leading-none text-zinc-400 select-none"
+      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-950/65 px-2.5 py-1 font-mono text-[10px] leading-none select-none"
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
       <span className={`font-semibold tabular-nums ${textColor}`}>
         {telemetry.paused ? "PAUSED" : `${telemetry.fps} FPS`}
       </span>
-      {telemetry.polygonCount > 0 && !telemetry.paused && (
-        <span className="hidden lg:inline text-zinc-500 tabular-nums">
-          · {telemetry.polygonCount}P
-        </span>
-      )}
     </div>
   );
 }
@@ -64,7 +54,6 @@ export default function Navbar() {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const { t, toggle: toggleLang, lang } = useLang();
 
-  // Smooth zero-rerender reading progress hairline + scrolled state
   useEffect(() => {
     let rafId = 0;
     const updateScroll = () => {
@@ -88,7 +77,6 @@ export default function Navbar() {
     };
   }, []);
 
-  // Active section scroll-spy
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -142,7 +130,7 @@ export default function Navbar() {
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "border-b border-white/10 bg-black/78 backdrop-blur-md py-2.5"
+          ? "border-b border-white/10 bg-black/80 backdrop-blur-md py-2.5"
           : "border-b border-transparent bg-transparent py-3.5"
       }`}
     >
@@ -150,7 +138,7 @@ export default function Navbar() {
         aria-label="Main Navigation"
         className="mx-auto flex h-11 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-8"
       >
-        {/* Left: Brand Monogram + Inline FPS Text */}
+        {/* Brand + Ultra-Clean Inline FPS Text */}
         <div className="flex items-center gap-2.5">
           <a
             href="#about"
@@ -164,16 +152,16 @@ export default function Navbar() {
                 <span className="relative inline-flex rounded-full h-2 w-2 accent-dot" />
               </span>
             </div>
-            <span className="hidden font-mono text-xs font-medium tracking-tight text-zinc-200 sm:inline-block">
-              Nati Birhauz <span className="text-zinc-500">• AI/SWE</span>
+            <span className="hidden text-xs font-semibold tracking-tight text-zinc-100 sm:inline-block">
+              {t.hero.title}
             </span>
           </a>
 
           <LiveFpsBadge />
         </div>
 
-        {/* Center: Desktop Nav Pill with Scroll-Spy Active Indicator */}
-        <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-zinc-950/75 p-1 backdrop-blur-md md:flex">
+        {/* Center: Sleek Desktop Nav Pill with Scroll-Spy */}
+        <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-zinc-950/78 p-1 backdrop-blur-md md:flex">
           {navLinks.map(({ id, href, label }) => {
             const isActive = activeSection === id;
             return (
@@ -194,24 +182,14 @@ export default function Navbar() {
           })}
         </ul>
 
-        {/* Right: Quick Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Command Palette Trigger */}
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-            title={lang === "he" ? "תפריט פקודות מהיר (Ctrl+K)" : "Command Palette (Ctrl+K)"}
-            className="hidden h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-zinc-300 transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-white sm:inline-flex cursor-pointer"
-          >
-            <span>⌘K</span>
-          </button>
-
+        {/* Actions: GitHub + Language Toggle + Mobile Hamburger */}
+        <div className="flex items-center gap-2">
           <a
             href="https://github.com/natibirhauz"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub Profile"
-            className="group hidden h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-300 transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08] hover:text-white lg:inline-flex"
+            className="group hidden h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-300 transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08] hover:text-white sm:inline-flex"
           >
             <svg
               aria-hidden="true"
@@ -223,18 +201,16 @@ export default function Navbar() {
             <span>GitHub</span>
           </a>
 
-          {/* Language Toggle Pill */}
           <button
             type="button"
             onClick={toggleLang}
-            title={lang === "en" ? "עבור לעברית" : "Switch to English"}
+            title={lang === "he" ? "Switch to English" : "עבור לעברית"}
             className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 font-mono text-xs font-semibold text-zinc-200 transition-all duration-150 accent-hover-border hover:text-white cursor-pointer"
           >
             <span className="h-2 w-2 rounded-full accent-dot" />
-            <span>{lang === "en" ? "עב" : "EN"}</span>
+            <span>{lang === "he" ? "EN" : "עב"}</span>
           </button>
 
-          {/* Mobile Menu Trigger */}
           <div className="md:hidden">
             <button
               type="button"
@@ -272,7 +248,7 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* Razor-thin Dynamic Accent Reading Progress Hairline */}
+      {/* Reading Progress Hairline */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden"

@@ -130,8 +130,8 @@ function generateLocalAnswer(
     )
   ) {
     return isHebrew
-      ? `האתר הזה נבנה ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס Low-Poly אינטראקטיבי מהיר שנתי פיתח בהתאמה אישית עם 6 צורות גיאומטריות, 6 סטים של צבעים, גשם צורות 3D מובנה והתאמת ביצועים אוטומטית למחשבים איטיים — וגם אני, Nati-Bot, רץ כאן בסטרימינג על Edge עם RAG.`
-      : `This portfolio is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background runs on a custom hardware-optimized 2D Low-Poly canvas engine featuring 6 geometric modes, 6 live color palettes, built-in 3D wireframe polyhedron rain, and automatic Eco performance scaling — paired with me (NATI-BOT) streaming over Edge with RAG.`;
+      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס מהיר שנתי פיתח בהתאמה אישית בלי WebGL כבד — כולל 6 סגנונות שונים לגמרי (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה וספירלה), 6 סטים של צבעים + מעבר צבעים דינאמי המסונכרן לכל האתר, צורות תלת-ממד נופלות בשליטה מלאה (כמות/גודל/צורה/מילוי) ואפקטי קליק — וכמובן אותי, NATI-BOT, בסטרימינג על Edge עם RAG.`
+      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background is powered by a custom high-FPS canvas engine (zero heavy WebGL) with 6 distinct visual worlds (Low-Poly, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, and Spiral Vortex), 6 color palettes + full-site Dynamic Color Flow, customizable falling 3D shapes, interactive click bursts, and me (NATI-BOT) streaming on Edge with RAG.`;
   }
 
   // 4. DataMap + RAG

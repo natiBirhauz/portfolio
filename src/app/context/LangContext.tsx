@@ -1,124 +1,12 @@
 "use client";
 import { createContext, useContext, useState, useEffect } from "react";
 
-type Lang = "en" | "he";
-type Translations = typeof en;
+type Lang = "he" | "en";
+type Translations = typeof he;
 
 const LANG_STORAGE_KEY = "nati_portfolio_lang";
 
-const en = {
-  nav: {
-    about: "About",
-    aiBot: "Nati-Bot",
-    skills: "Skills",
-    projects: "Projects",
-    contact: "Contact",
-    github: "GitHub",
-    linkedin: "LinkedIn",
-  },
-  hero: {
-    title: "Netanel Birhauz",
-    subtitle: "AI Software Engineer & Full-Stack Builder",
-  },
-  bio: {
-    greeting: "Hi, I'm Nati!",
-    line1: "Welcome to my portfolio!",
-    line2a: "My main focus is",
-    line2b: "AI",
-    line2c: "and",
-    line2d: "networks",
-    line3a: "I've been building software since I was",
-    line3b: "15 years old",
-    line4a: "M.Sc. Software Engineering",
-    line4b: "— specialization in A.I.",
-  },
-  aiSection: {
-    eyebrow: "Neural Assistant • RAG Interface",
-    title: "NATI-BOT",
-    subtitle:
-      "Ask about technical achievements, experience, and system architecture through a live streaming AI assistant.",
-  },
-  skillsSection: {
-    eyebrow: "Engineering & System Architecture",
-    heading: "What I Do",
-    intro:
-      "An analytical Software Engineer specializing in Artificial Intelligence. Sharp, adaptable, and ready to build end-to-end.",
-    prev: "Previous",
-    next: "Next",
-    items: [
-      {
-        title: "AI Architecture & Model Training",
-        body: "End-to-end development of autonomous AI agents and RAG frameworks. Experienced in training, fine-tuning, and deploying Large Language Models.",
-      },
-      {
-        title: "Full-Stack Web Development",
-        body: "Architecting responsive, data-rich web applications that turn complex backend intelligence into fast, intuitive user interfaces.",
-      },
-      {
-        title: "Network Infrastructure",
-        body: "Deep expertise in TCP/IP network architecture and routing, security protocols, and RF/cellular deployments with Cisco, Juniper, and Check Point.",
-      },
-      {
-        title: "Visual Design & Engineering",
-        body: "Crafting interactive visual engineering, graphics engines, and clean UI/UX design for modern web platforms.",
-      },
-    ],
-  },
-  projects: {
-    eyebrow: "Engineered Solutions • Production Ready",
-    heading: "Projects",
-    viewProject: "Live Demo",
-    code: "Code",
-    github: "GitHub",
-    play: "Play on itch.io",
-    verified: "Live",
-    filtering: "Filtering by:",
-    clear: "Clear",
-  },
-  projectList: [
-    {
-      title: "DataMap",
-      description:
-        "Map and understand datasets used for large language models. Python + FastAPI backend with a web frontend for uploading, exploring, clustering, and visualizing prompt–response data.",
-    },
-    {
-      title: "EmotionFlow",
-      description:
-        "AI-powered creative writing with precise emotional control across 8 core emotions. Generate stories, emails, pitches, and posts in both English and Hebrew.",
-    },
-    {
-      title: "Find Me",
-      description:
-        "An AI search and prediction engine to check product availability and prices across Israel — from a pen to a house.",
-    },
-    {
-      title: "BallStrike",
-      description:
-        "A fast-paced 3D arcade dodging game built in Unity with C# and custom physics as part of the M.Sc. program at Azrieli College of Engineering.",
-    },
-    {
-      title: "OpenBars",
-      description:
-        "A real-time nightlife and dining discovery platform mapping 6,000+ verified bars, clubs, pubs, and restaurants across Israel on an interactive dark-mode Leaflet map with live crowd metrics and distance filters.",
-    },
-  ],
-  contact: {
-    eyebrow: "Communication & Collaboration",
-    heading: "Where to find me",
-    email: "Email me",
-  },
-  skills: {
-    heading: "Roles",
-    tools: "Tools & Cloud",
-    languages: "Languages",
-  },
-  footer: {
-    builtWith: "Built with Next.js, TypeScript & Custom Low-Poly Engine",
-    backToTop: "Back to top",
-  },
-};
-
-const he: Translations = {
+const he = {
   nav: {
     about: "אודות",
     aiBot: "נתי-בוט",
@@ -133,96 +21,108 @@ const he: Translations = {
     subtitle: "מהנדס AI ומפתח Full-Stack",
   },
   bio: {
-    greeting: "היי, אני נתי!",
-    line1: "ברוכים הבאים לפורטפוליו שלי!",
-    line2a: "ההתמחות העיקרית שלי היא",
-    line2b: "בינה מלאכותית",
-    line2c: "ו",
-    line2d: "תשתיות רשת",
-    line3a: "אני מפתח תוכנה מגיל",
+    greeting: "היי, אני נתי 👋",
+    line1: "בונה מערכות AI חכמות וממשקים חדים מקצה לקצה.",
+    line2a: "מתמחה ב",
+    line2b: "בינה מלאכותית (LLMs ו-RAG)",
+    line2c: "וב",
+    line2d: "תשתיות רשת ואבטחה",
+    line3a: "כותב קוד מגיל",
     line3b: "15",
-    line4a: "תואר שני בהנדסת תוכנה",
-    line4b: "— התמחות בבינה מלאכותית",
+    line4a: "לומד לתואר שני (M.Sc) בהנדסת תוכנה",
+    line4b: "בהתמחות AI במכללת עזריאלי.",
   },
   aiSection: {
-    eyebrow: "עוזר נוירוני • ממשק RAG",
+    eyebrow: "סוכן RAG אינטראקטיבי",
     title: "NATI-BOT",
     subtitle:
-      "שאל על הישגים טכניים, ניסיון וארכיטקטורת מערכות דרך סוכן AI אינטראקטיבי בסטרימינג חי.",
+      "רוצה לחסוך קריאה? שאל את הבוט שלי על הניסיון ב-AI, הפרויקטים, התואר השני או הדרך ליצור איתי קשר.",
   },
   skillsSection: {
-    eyebrow: "הנדסה וארכיטקטורת מערכות",
+    eyebrow: "ארכיטקטורה ופיתוח",
     heading: "מה אני עושה",
     intro:
-      "מהנדס תוכנה המתמחה בבינה מלאכותית. חד, אנליטי וזריז — מוכן להוביל פיתוח מקצה לקצה.",
+      "משלב מחקר מעמיק בבינה מלאכותית עם יכולת להרים מוצרי Full-Stack מהירים, יציבים ונקיים.",
     prev: "הקודם",
     next: "הבא",
+    filterHint: "לחץ על כל טכנולוגיה כדי לסנן פרויקטים מתאימים",
+    tabs: {
+      ai: "AI ו-Machine Learning",
+      fullstack: "Full-Stack וענן",
+      core: "שפות ותשתיות רשת",
+    },
     items: [
       {
-        title: "ארכיטקטורת AI ואימון מודלים",
-        body: "פיתוח מקצה לקצה של סוכני AI אוטונומיים ומערכות RAG, כולל אימון, כיוונון עדין (Fine-Tuning) ופריסת מודלי שפה גדולים.",
+        title: "סוכני AI ומודלי שפה",
+        body: "בנייה מקצה לקצה של סוכנים אוטונומיים ב-LangGraph, מערכות RAG מדויקות, אימון וכיוונון עדין (Fine-Tuning) של מודלי שפה.",
       },
       {
-        title: "פיתוח Full-Stack",
-        body: "תכנון ובניית אפליקציות ווב רספונסיביות שמחברות לוגיקת Backend מורכבת לממשקי משתמש חדים ומהירים.",
+        title: "פיתוח Full-Stack מודרני",
+        body: "ארכיטקטורה של אפליקציות ווב מהירות ב-Next.js, React ו-FastAPI — הפיכת לוגיקת שרת ו-AI מורכבת לחוויית משתמש נקייה.",
       },
       {
         title: "תשתיות רשת ואבטחה",
-        body: "מומחיות עמוקה בארכיטקטורת רשת וניתוב TCP/IP, פרוטוקולי אבטחה ופריסת מערכות RF וסלולר בציוד Cisco, Juniper ו-Check Point.",
+        body: "ניסיון שטח מעמיק בניתוב TCP/IP, מערכות RF ותקשורת מוצפנת בציוד Cisco, Juniper ו-Check Point מ-400+ ימי פיקוד במילואים.",
       },
       {
-        title: "הנדסה ויזואלית ו-UI/UX",
-        body: "פיתוח גרפיקה אינטראקטיבית, מנועי קנבס ועיצוב ממשקי משתמש מתקדמים לפלטפורמות ווב מודרניות.",
+        title: "גרפיקה אינטראקטיבית ו-UI/UX",
+        body: "עיצוב ובניית ממשקים אינטראקטיביים, מנועי קנבס וויזואליזציית נתונים שעובדים חלק במחשב ובמובייל.",
       },
     ],
   },
   projects: {
-    eyebrow: "פתרונות מהונדסים • מוכנים לפרודקשן",
+    eyebrow: "עבודות נבחרות • באוויר",
     heading: "פרויקטים",
     viewProject: "צפה בלייב",
     code: "קוד",
     github: "GitHub",
     play: "שחק ב-itch.io",
     verified: "לייב",
-    filtering: "סינון לפי:",
-    clear: "נקה",
+    filtering: "מסונן לפי:",
+    clear: "הצג הכל",
+    categories: {
+      all: "הכל",
+      ai: "AI ו-LLM",
+      web: "Full-Stack",
+      games: "משחקים",
+    },
   },
   projectList: [
     {
       title: "DataMap",
+      highlight: "Embeddings • RAG • FastAPI",
       description:
-        "מערכת למיפוי והבנת דאטה-סטים למודלי שפה גדולים. Backend ב-Python ו-FastAPI עם ממשק ווב להעלאה, קלאסטרינג, תיוג והדמיית נתוני פרומפט-תשובה.",
+        "פלטפורמת Full-Stack לחוקרי ומפתחי AI למיפוי ויזואלי, קלאסטרינג ותיוג של דאטה-סטים (Prompt–Response) לפני אימון וכיוונון מודלי שפה.",
     },
     {
       title: "EmotionFlow",
+      highlight: "LangGraph • 8 רגשות • דו-לשוני",
       description:
-        "כתיבה יצירתית מונעת AI עם שליטה מדויקת ב-8 רגשות יסוד. מאפשרת יצירת סיפורים, מיילים, פיטצ׳ים ופוסטים בעברית ובאנגלית.",
+        "סטודיו כתיבה יצירתית מונע AI עם שליטה מדויקת ב-8 ממדי רגש — לסיפורים, מיילים ופיטצ׳ים בעברית ובאנגלית.",
     },
     {
       title: "תמצא לי",
+      highlight: "PyTorch • חיזוי מחירים",
       description:
-        "מנוע חיפוש וחיזוי מבוסס AI לבדיקת זמינות ומחירים של מוצרים בישראל — מעט ועד דירה.",
+        "מנוע חיפוש וחיזוי חכם לבדיקת זמינות ומחירים של כל מוצר בישראל — מעט ועד דירה.",
     },
     {
       title: "BallStrike",
+      highlight: "Unity 3D • C# • תואר שני",
       description:
-        "משחק ארקייד תלת-ממדי מהיר שנבנה ב-Unity עם C# ומנוע פיזיקה מותאם כחלק מלימודי התואר השני במכללת עזריאלי להנדסה.",
+        "משחק ארקייד תלת-ממדי מהיר עם מנוע פיזיקה מותאם שפותח ב-Unity ו-C# במסגרת לימודי התואר השני בעזריאלי.",
     },
     {
       title: "OpenBars",
+      highlight: "6,000+ מקומות • מפה חיה",
       description:
-        "פלטפורמת זמן-אמת לגילוי מעל 6,000 ברים, מועדונים ומסעדות בישראל על מפת Leaflet כהה עם מדדי עומס חיים, סינון מרחק עד 40 ק״מ ודירוגים.",
+        "מפת זמן-אמת כהה (Leaflet + React 19) לגילוי מעל 6,000 ברים, מועדונים ומסעדות בישראל עם מדדי עומס וסינון מרחק עד 40 ק״מ.",
     },
   ],
   contact: {
-    eyebrow: "יצירת קשר ושיתופי פעולה",
+    eyebrow: "בוא נדבר",
     heading: "איפה למצוא אותי",
     email: "שלח לי מייל",
-  },
-  skills: {
-    heading: "תפקידים",
-    tools: "כלים וענן",
-    languages: "שפות תכנות",
   },
   footer: {
     builtWith: "נבנה עם Next.js, TypeScript ומנוע Low-Poly מותאם אישית",
@@ -230,18 +130,141 @@ const he: Translations = {
   },
 };
 
-const translations = { en, he };
+const en: Translations = {
+  nav: {
+    about: "About",
+    aiBot: "Nati-Bot",
+    skills: "Skills",
+    projects: "Projects",
+    contact: "Contact",
+    github: "GitHub",
+    linkedin: "LinkedIn",
+  },
+  hero: {
+    title: "Netanel Birhauz",
+    subtitle: "AI Software Engineer & Full-Stack Builder",
+  },
+  bio: {
+    greeting: "Hi, I'm Nati 👋",
+    line1: "Building intelligent AI systems and sharp end-to-end interfaces.",
+    line2a: "Focused on",
+    line2b: "Artificial Intelligence (LLMs & RAG)",
+    line2c: "and",
+    line2d: "Network Infrastructure",
+    line3a: "Writing software since age",
+    line3b: "15",
+    line4a: "Pursuing an M.Sc. in Software Engineering",
+    line4b: "— A.I. Specialization at Azrieli College.",
+  },
+  aiSection: {
+    eyebrow: "Interactive RAG Agent",
+    title: "NATI-BOT",
+    subtitle:
+      "Want the fast version? Ask my live AI assistant about my projects, AI architecture, M.Sc. studies, or how to reach me.",
+  },
+  skillsSection: {
+    eyebrow: "Architecture & Engineering",
+    heading: "What I Do",
+    intro:
+      "Bridging deep AI research with fast, clean, production-grade Full-Stack delivery.",
+    prev: "Previous",
+    next: "Next",
+    filterHint: "Click any skill badge to filter matching projects",
+    tabs: {
+      ai: "AI & Machine Learning",
+      fullstack: "Full-Stack & Cloud",
+      core: "Languages & Networks",
+    },
+    items: [
+      {
+        title: "AI Agents & Language Models",
+        body: "End-to-end engineering of autonomous LangGraph agents, grounded RAG pipelines, and LLM fine-tuning & deployment.",
+      },
+      {
+        title: "Modern Full-Stack Engineering",
+        body: "Architecting responsive Next.js, React, and FastAPI web apps that turn complex backend intelligence into effortless UIs.",
+      },
+      {
+        title: "Network Infrastructure & Security",
+        body: "Hands-on TCP/IP routing, RF systems, and encrypted Cisco, Juniper & Check Point networks honed across 400+ wartime reserve leadership days.",
+      },
+      {
+        title: "Interactive Graphics & UI/UX",
+        body: "Crafting real-time canvas engines, data visualizations, and crisp interfaces that stay fast on desktop and mobile.",
+      },
+    ],
+  },
+  projects: {
+    eyebrow: "Selected Work • Live in Production",
+    heading: "Projects",
+    viewProject: "Live Demo",
+    code: "Code",
+    github: "GitHub",
+    play: "Play on itch.io",
+    verified: "Live",
+    filtering: "Filtered by:",
+    clear: "Show all",
+    categories: {
+      all: "All",
+      ai: "AI & LLM",
+      web: "Full-Stack",
+      games: "Games",
+    },
+  },
+  projectList: [
+    {
+      title: "DataMap",
+      highlight: "Embeddings • RAG • FastAPI",
+      description:
+        "Full-stack AI platform to visually map, cluster, and tag LLM prompt–response datasets before fine-tuning.",
+    },
+    {
+      title: "EmotionFlow",
+      highlight: "LangGraph • 8 Emotions • Bilingual",
+      description:
+        "AI creative writing studio with fine-grained control across 8 emotional dimensions for stories, pitches, and posts in English and Hebrew.",
+    },
+    {
+      title: "Find Me",
+      highlight: "PyTorch • Price Prediction",
+      description:
+        "AI search and price-prediction engine checking real-time product availability and pricing across Israel — from a pen to a house.",
+    },
+    {
+      title: "BallStrike",
+      highlight: "Unity 3D • C# • M.Sc. Project",
+      description:
+        "Fast-paced 3D arcade dodging game built in Unity and C# with custom physics simulations for my M.Sc. at Azrieli.",
+    },
+    {
+      title: "OpenBars",
+      highlight: "6,000+ Venues • Live Map",
+      description:
+        "Dark-mode Leaflet + React 19 radar mapping 6,000+ verified bars, clubs, and restaurants across Israel with live crowd metrics and 0–40km filtering.",
+    },
+  ],
+  contact: {
+    eyebrow: "Let's Connect",
+    heading: "Where to find me",
+    email: "Email me",
+  },
+  footer: {
+    builtWith: "Built with Next.js, TypeScript & Custom Low-Poly Engine",
+    backToTop: "Back to top",
+  },
+};
+
+const translations = { he, en };
 
 const LangContext = createContext<{ lang: Lang; t: Translations; toggle: () => void }>({
-  lang: "en",
-  t: en,
+  lang: "he",
+  t: he,
   toggle: () => {},
 });
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<Lang>("he");
 
-  // Restore preferred language safely after hydration
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
@@ -249,13 +272,19 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
         setLang(saved);
       }
     } catch {
-      // localStorage unavailable
+      // ignore
     }
   }, []);
 
+  // Keep <html lang & dir> synced whenever user toggles language
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+  }, [lang]);
+
   const toggle = () => {
     setLang((prev) => {
-      const next: Lang = prev === "en" ? "he" : "en";
+      const next: Lang = prev === "he" ? "en" : "he";
       try {
         window.localStorage.setItem(LANG_STORAGE_KEY, next);
       } catch {

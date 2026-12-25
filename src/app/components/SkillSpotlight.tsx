@@ -11,87 +11,60 @@ const CARD_COLORS = [
   { from: "#f59e0b", to: "#ef4444", glow: "rgba(245,158,11,0.22)" },
 ];
 
-const SKILLS = [
-  {
-    id: "skills",
-    icon: "🧑‍💻",
-    borderClass: "border-emerald-500/30",
-    headerClass: "text-emerald-400",
-    badgeBase:
-      "bg-white/[0.04] border border-white/10 text-zinc-300 hover:border-emerald-500/40 hover:text-white",
-    badgeActive: "bg-emerald-500 text-black font-semibold ring-2 ring-emerald-400/50",
-    chevron: "text-emerald-400",
-    items: [
-      "Programmer",
-      "QA",
-      "Network Engineer",
-      "Project Manager",
-      "AI/ML Engineer",
-      "Game Developer",
-    ],
-  },
-  {
-    id: "tools",
-    icon: "🛠️",
-    borderClass: "border-violet-500/30",
-    headerClass: "text-violet-400",
-    badgeBase:
-      "bg-white/[0.04] border border-white/10 text-zinc-300 hover:border-violet-500/40 hover:text-white",
-    badgeActive: "bg-violet-500 text-white font-semibold ring-2 ring-violet-400/50",
-    chevron: "text-violet-400",
-    items: [
-      "TensorFlow",
-      "PyTorch",
-      "LangGraph",
-      "RAG",
-      "Wireshark",
-      "RF Analyzer",
-      "Jira",
-      "Git",
-      "Firebase",
-      "Unity 3D",
-      "Docker",
-      "Vercel",
-    ],
-  },
-  {
-    id: "languages",
-    icon: "💻",
-    borderClass: "border-cyan-500/30",
-    headerClass: "text-cyan-400",
-    badgeBase:
-      "bg-white/[0.04] border border-white/10 text-zinc-300 hover:border-cyan-500/40 hover:text-white",
-    badgeActive: "bg-cyan-500 text-black font-semibold ring-2 ring-cyan-400/50",
-    chevron: "text-cyan-400",
-    items: [
-      "Python",
-      "TypeScript",
-      "JavaScript",
-      "CUDA",
-      "C++",
-      "C#",
-      "C",
-      "Java",
-      "HTML",
-      "CSS",
-    ],
-  },
-] as const;
+type SkillTabId = "ai" | "fullstack" | "core";
+
+const SKILL_GROUPS: Record<SkillTabId, readonly string[]> = {
+  ai: [
+    "AI/ML Engineer",
+    "LangGraph",
+    "RAG",
+    "LLMs",
+    "PyTorch",
+    "TensorFlow",
+    "CUDA",
+    "AI Search",
+  ],
+  fullstack: [
+    "Programmer",
+    "Next.js",
+    "React",
+    "FastAPI",
+    "Vercel",
+    "Firebase",
+    "Docker",
+    "Git",
+    "Unity 3D",
+    "Game Developer",
+  ],
+  core: [
+    "Python",
+    "TypeScript",
+    "JavaScript",
+    "C++",
+    "C#",
+    "C",
+    "Java",
+    "HTML",
+    "CSS",
+    "Network Engineer",
+    "Wireshark",
+    "Cisco / Juniper",
+  ],
+};
 
 interface Props {
   onBadgeClick: (item: string) => void;
   activeFilter: string | null;
-  skillLabels: Record<string, string>;
 }
 
-export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels }: Props) {
+export default function SkillSpotlight({ onBadgeClick, activeFilter }: Props) {
   const { t } = useLang();
   const items = t.skillsSection.items;
   const n = items.length;
 
   const [progress, setProgress] = useState(0);
   const [mobileIdx, setMobileIdx] = useState(0);
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [activeSkillTab, setActiveSkillTab] = useState<SkillTabId>("ai");
   const [isMobile, setIsMobile] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
 
@@ -145,91 +118,66 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  const renderSkillDropdowns = () => (
-    <div className="grid grid-cols-1 md:grid-cols-3 items-start gap-3 px-4 sm:px-6 max-w-5xl mx-auto w-full shrink-0">
-      {SKILLS.map((skill) => {
-        const isOpen = openDropdown === skill.id;
-        return (
-          <div
-            key={skill.id}
-            className={`rounded-2xl border ${skill.borderClass} overflow-hidden bg-zinc-950/85 backdrop-blur-md transition-all duration-300`}
-            style={{
-              boxShadow: isOpen
-                ? "0 18px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)"
-                : "0 4px 16px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)",
-            }}
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpenDropdown((prev) => (prev === skill.id ? null : skill.id));
-              }}
-              className="w-full flex items-center justify-between px-4 py-3 cursor-pointer focus:outline-none"
-              aria-expanded={isOpen}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-lg">{skill.icon}</span>
-                <h3 className={`font-mono text-sm font-semibold tracking-tight ${skill.headerClass}`}>
-                  {skillLabels[skill.id]}
-                </h3>
-              </div>
-              <motion.svg
-                animate={{ rotate: isOpen ? 180 : 0 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className={`w-4 h-4 ${skill.chevron}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M19 9l-7 7-7-7"
-                />
-              </motion.svg>
-            </button>
+  // Clean, immediately-visible 3-Tab Skills Panel (zero hidden dropdown friction!)
+  const renderSkillsPanel = () => {
+    const tabList: { id: SkillTabId; label: string }[] = [
+      { id: "ai", label: t.skillsSection.tabs.ai },
+      { id: "fullstack", label: t.skillsSection.tabs.fullstack },
+      { id: "core", label: t.skillsSection.tabs.core },
+    ];
 
-            <AnimatePresence initial={false}>
-              {isOpen && (
-                <motion.div
-                  key="dropdown"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden border-t border-white/8 bg-black/35"
-                >
-                  <div className="flex flex-wrap gap-1.5 p-3.5">
-                    {skill.items.map((item) => (
-                      <motion.button
-                        key={item}
-                        type="button"
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onBadgeClick(item);
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-xs font-mono transition-colors duration-150 cursor-pointer select-none ${
-                          activeFilter === item ? skill.badgeActive : skill.badgeBase
-                        }`}
-                      >
-                        {item}
-                      </motion.button>
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+    return (
+      <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 shrink-0">
+        <div className="rounded-2xl border border-white/12 bg-zinc-950/86 p-4 sm:p-5 backdrop-blur-md shadow-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div className="flex flex-wrap gap-1.5">
+              {tabList.map((tab) => {
+                const selected = activeSkillTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveSkillTab(tab.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      selected
+                        ? "accent-chip-active shadow-sm"
+                        : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[11px] text-zinc-500">{t.skillsSection.filterHint}</span>
           </div>
-        );
-      })}
-    </div>
-  );
 
-  // Mobile layout: clean, direct card carousel (no 5-screen sticky scroll trap!)
+          <div className="mt-3.5 flex flex-wrap gap-2">
+            {SKILL_GROUPS[activeSkillTab].map((item) => {
+              const isSelected = activeFilter === item;
+              return (
+                <motion.button
+                  key={item}
+                  type="button"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => onBadgeClick(item)}
+                  className={`rounded-full px-3 py-1.5 font-mono text-xs transition-all cursor-pointer select-none ${
+                    isSelected
+                      ? "accent-chip-active font-bold shadow-sm"
+                      : "border border-white/12 bg-white/[0.04] text-zinc-200 accent-hover-border hover:text-white"
+                  }`}
+                >
+                  {item}
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (isMobile) {
     const activeItem = items[mobileIdx];
     const activeColors = CARD_COLORS[mobileIdx % CARD_COLORS.length];
@@ -284,12 +232,11 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
             </motion.div>
           </AnimatePresence>
 
-          {/* Controls */}
           <div className="mt-4 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setMobileIdx((i) => (i - 1 + n) % n)}
-              className="rounded-full border border-white/12 bg-zinc-950/80 px-3.5 py-1.5 font-mono text-xs text-zinc-300 active:scale-95 cursor-pointer"
+              className="rounded-full border border-white/12 bg-zinc-950/80 px-3.5 py-1.5 text-xs text-zinc-300 active:scale-95 cursor-pointer"
             >
               {t.skillsSection.prev}
             </button>
@@ -319,25 +266,24 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
             <button
               type="button"
               onClick={() => setMobileIdx((i) => (i + 1) % n)}
-              className="rounded-full border border-white/12 bg-zinc-950/80 px-3.5 py-1.5 font-mono text-xs text-zinc-300 active:scale-95 cursor-pointer"
+              className="rounded-full border border-white/12 bg-zinc-950/80 px-3.5 py-1.5 text-xs text-zinc-300 active:scale-95 cursor-pointer"
             >
               {t.skillsSection.next}
             </button>
           </div>
         </div>
 
-        {renderSkillDropdowns()}
+        {renderSkillsPanel()}
       </section>
     );
   }
 
-  // Desktop layout: silky RAF-throttled scroll spotlight (snappy 310vh height)
   return (
     <section
       id="skills-section"
       ref={sectionRef}
       className="relative z-10 canvas-section-divider pt-16"
-      style={{ minHeight: "310vh" }}
+      style={{ minHeight: "300vh" }}
     >
       <span className="canvas-crosshair -top-[6px] left-8" />
       <span className="canvas-crosshair -top-[6px] right-8" />
@@ -355,8 +301,7 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
           </p>
         </div>
 
-        {/* Horizontal Carousel */}
-        <div className="relative w-full shrink-0" style={{ height: 290 }}>
+        <div className="relative w-full shrink-0" style={{ height: 270 }}>
           {items.map((item, i) => {
             const centerAt = n > 1 ? i / (n - 1) : 0;
             const dist = (progress - centerAt) * (n - 1);
@@ -404,14 +349,14 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
                     className="h-[2px] w-full"
                     style={{ background: `linear-gradient(90deg, ${colors.from}, ${colors.to})` }}
                   />
-                  <div className="px-8 py-8 md:px-10 md:py-9">
+                  <div className="px-8 py-7 md:px-10 md:py-8">
                     <span
                       className="font-mono text-xs font-semibold tracking-widest uppercase mb-2 block"
                       style={{ color: colors.from }}
                     >
                       {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
                     </span>
-                    <h3 className="text-2xl md:text-3xl font-bold mb-3 tracking-tight text-white">
+                    <h3 className="text-2xl md:text-3xl font-bold mb-2.5 tracking-tight text-white">
                       {item.title}
                     </h3>
                     <p className="text-sm md:text-base text-zinc-300 leading-relaxed font-normal">
@@ -424,7 +369,6 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
           })}
         </div>
 
-        {/* Clickable Progress Dots */}
         <div className="flex justify-center gap-2.5 shrink-0">
           {items.map((_, i) => {
             const active = i === activeIdx;
@@ -433,7 +377,7 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
               <button
                 key={i}
                 type="button"
-                aria-label={`Jump to skill card ${i + 1}`}
+                aria-label={`Jump to card ${i + 1}`}
                 onClick={() => scrollToCard(i)}
                 className="cursor-pointer py-1"
               >
@@ -452,7 +396,7 @@ export default function SkillSpotlight({ onBadgeClick, activeFilter, skillLabels
           })}
         </div>
 
-        {renderSkillDropdowns()}
+        {renderSkillsPanel()}
       </div>
     </section>
   );

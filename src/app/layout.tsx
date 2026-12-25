@@ -21,9 +21,9 @@ const heebo = Heebo({
 });
 
 export const metadata: Metadata = {
-  title: "Netanel (Nati) Birhauz | AI Engineer & Full-Stack Builder",
+  title: "נתנאל (נתי) בירהאוז | מהנדס AI ומפתח Full-Stack",
   description:
-    "Interactive Low-Poly AI Portfolio of Netanel (Nati) Birhauz — featuring autonomous AI agents, RAG pipelines, full-stack systems, and NATI-BOT.",
+    "הפורטפוליו האינטראקטיבי של נתנאל בירהאוז — סוכני AI אוטונומיים, מערכות RAG, פיתוח Full-Stack, ו-NATI-BOT.",
 };
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="he" dir="rtl" suppressHydrationWarning className="dark">
       <head>
         <script
           dangerouslySetInnerHTML={{

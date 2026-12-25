@@ -118,11 +118,11 @@ export const AGENT_DOCS: AgentDoc[] = [
   {
     id: "portfolio-site",
     title: "Interactive Portfolio Architecture and NATI-BOT",
-    keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט"],
+    keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "matrix", "stars", "voice", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט"],
     textEn:
-      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing interactive canvas with 6 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, and Spiral Vortex), 6 color palettes with live Dynamic Color Flow synced across the entire UI, mixed falling 3D shapes with rare prismatic Easter-egg crystals, interactive click bursts & avatar Easter eggs, mobile gyroscope tilt, Hebrew-first RTL & English support, and NATI-BOT — a streaming Edge RAG AI assistant.",
+      "This portfolio website is built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. It features a custom auto-optimizing interactive canvas with 8 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, Spiral Vortex, Code Rain Matrix, and Starfield Constellations), 6 color palettes with live Dynamic Color Flow synced across the entire UI, optional cursor sparkle trail, scroll-reactive lighting, mixed falling 3D shapes with a 3/3 rare rainbow crystal mini-game, interactive hologram 3D portrait flip, bilingual Case Study project modals, Hebrew-first RTL & English support, and NATI-BOT — a streaming Edge RAG AI assistant with live website control and voice mic input.",
     textHe:
-      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס אינטראקטיבי עם התאמת ביצועים אוטומטית ו-6 עולמות ויזואליים נבדלים (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה ומערבולת ספירלית), 6 צבעים ומעבר צבעים חי המסונכרן לכל האתר, צורות תלת-ממד מעורבבות עם קריסטלים נדירים צבעוניים (Easter Eggs), אפקטי קליק ולחיצה על התמונה, ג׳יירוסקופ למובייל, ואת NATI-BOT בסטרימינג על Edge עם RAG.",
+      "אתר הפורטפוליו הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הוא כולל מנוע קנבס אינטראקטיבי עם התאמת ביצועים אוטומטית ו-8 עולמות ויזואליים נבדלים (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה, ספירלה, גשם קוד ושמי כוכבים), 6 צבעים ומעבר צבעים חי המסונכרן לכל האתר, ניצוצות עכבר, תאורה המגיבה לגלילה, משחק תפיסת 3/3 יהלומים נדירים, היפוך תמונת הולוגרמה ב-3D, חלונות Case Study טכניים לכל פרויקט, ואת NATI-BOT בסטרימינג על Edge עם RAG, קלט קולי ושליטה חיה באתר.",
   },
   {
     id: "personality",

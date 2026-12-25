@@ -102,6 +102,138 @@ function generateLocalAnswer(
   const effectiveQuery = isFollowUpQuery(q) ? `${inferContextTopic(history)} ${q}` : q;
   const eq = effectiveQuery.toLowerCase();
 
+  // 0. Live Agent UI Control Commands (NATI-BOT actually controls the portfolio!)
+  const wantsChange = /שנה|החלף|תעביר|תעבור|הפעל|תפעיל|תראה לי|קח אותי|גלול|פתח|תעשה|change|switch|turn on|set |show me|scroll|open |launch|make it|boom|בום|פיצוץ|זיקוקים/.test(
+    q
+  );
+  if (wantsChange) {
+    const actions: string[] = [];
+    const notesHe: string[] = [];
+    const notesEn: string[] = [];
+
+    if (/מעבר צבעים|צבעים דינאמ|color flow|dynamic color|rainbow mode/.test(q)) {
+      const turnOff = /כבה|בטל|עצור|off|stop/.test(q);
+      actions.push(`[[ACTION:dynamic:${turnOff ? "off" : "on"}]]`);
+      notesHe.push(turnOff ? "כיביתי את מעבר הצבעים החי" : "הפעלתי את מעבר הצבעים החי");
+      notesEn.push(turnOff ? "turned off live Color Flow" : "enabled live Color Flow");
+    } else if (/סגול|purple|violet/.test(q)) {
+      actions.push("[[ACTION:palette:violet]]");
+      notesHe.push("שיניתי את צבע האתר לסגול");
+      notesEn.push("switched the site palette to Purple");
+    } else if (/כחול|ציאן|blue|cyan/.test(q)) {
+      actions.push("[[ACTION:palette:cyan]]");
+      notesHe.push("שיניתי את צבע האתר לכחול");
+      notesEn.push("switched the site palette to Blue");
+    } else if (/זהב|כתום|gold|amber|orange/.test(q)) {
+      actions.push("[[ACTION:palette:amber]]");
+      notesHe.push("שיניתי את צבע האתר לזהב");
+      notesEn.push("switched the site palette to Gold");
+    } else if (/ירוק|אזמרגד|green|emerald/.test(q)) {
+      actions.push("[[ACTION:palette:emerald]]");
+      notesHe.push("שיניתי את צבע האתר לירוק");
+      notesEn.push("switched the site palette to Green");
+    } else if (/צבעוני|אורורה|colorful|aurora/.test(q)) {
+      actions.push("[[ACTION:palette:aurora]]");
+      notesHe.push("שיניתי את צבע האתר לצבעוני");
+      notesEn.push("switched the site palette to Colorful");
+    } else if (/לבן|אפור|כסף|silver|mono|white/.test(q)) {
+      actions.push("[[ACTION:palette:mono]]");
+      notesHe.push("שיניתי את צבע האתר ללבן-אפור");
+      notesEn.push("switched the site palette to Silver");
+    }
+
+    if (/מטריקס|גשם קוד|matrix|code rain/.test(q)) {
+      actions.push("[[ACTION:mode:matrix]]");
+      notesHe.push("הפעלתי את רקע גשם הקוד");
+      notesEn.push("switched the background to Code Rain");
+    } else if (/כוכבים|שמיים|stars|starfield|constellation/.test(q)) {
+      actions.push("[[ACTION:mode:stars]]");
+      notesHe.push("הפעלתי את רקע שמי הכוכבים");
+      notesEn.push("switched the background to Starfield");
+    } else if (/נוירונים|רשת נוירונים|neural/.test(q)) {
+      actions.push("[[ACTION:mode:neural]]");
+      notesHe.push("עברתי לרקע רשת הנוירונים");
+      notesEn.push("switched the background to Neural Net");
+    } else if (/גלים|אנרגיה|waves|quantum/.test(q)) {
+      actions.push("[[ACTION:mode:quantum]]");
+      notesHe.push("עברתי לרקע גלי האנרגיה");
+      notesEn.push("switched the background to Energy Waves");
+    } else if (/חלת דבש|משושים|honeycomb|hex/.test(q)) {
+      actions.push("[[ACTION:mode:hexagons]]");
+      notesHe.push("עברתי לרקע חלת הדבש");
+      notesEn.push("switched the background to Honeycomb");
+    } else if (/קריסטל|shards|crystal/.test(q)) {
+      actions.push("[[ACTION:mode:shards]]");
+      notesHe.push("עברתי לרקע הקריסטלים");
+      notesEn.push("switched the background to Crystals");
+    } else if (/ספירלה|מערבולת|vortex|spiral/.test(q)) {
+      actions.push("[[ACTION:mode:vortex]]");
+      notesHe.push("עברתי לרקע הספירלה");
+      notesEn.push("switched the background to Spiral Vortex");
+    } else if (/משולשים|triangles|low-poly/.test(q)) {
+      actions.push("[[ACTION:mode:core]]");
+      notesHe.push("חזרתי לרקע המשולשים הקלאסי");
+      notesEn.push("switched back to Low-Poly Triangles");
+    }
+
+    if (/פיצוץ|זיקוקים|boom|בום|firework|burst/.test(q)) {
+      actions.push("[[ACTION:burst]]");
+      notesHe.push("שיגרתי פיצוץ זיקוקים צבעוני");
+      notesEn.push("launched rainbow fireworks across the screen");
+    }
+
+    if (/לאנגלית|to english|english mode/.test(q)) {
+      actions.push("[[ACTION:lang:en]]");
+      notesHe.push("העברתי את האתר לאנגלית");
+      notesEn.push("switched the site to English");
+    } else if (/לעברית|to hebrew|hebrew mode/.test(q)) {
+      actions.push("[[ACTION:lang:he]]");
+      notesHe.push("העברתי את האתר לעברית");
+      notesEn.push("switched the site to Hebrew");
+    }
+
+    if (/פתח.*datamap|פירוט.*datamap|case study.*datamap|open datamap/.test(q)) {
+      actions.push("[[ACTION:project:0]]");
+      notesHe.push("פתחתי את הפירוט הטכני של DataMap");
+      notesEn.push("opened the DataMap Case Study");
+    } else if (/פתח.*emotion|פירוט.*emotion|open emotion/.test(q)) {
+      actions.push("[[ACTION:project:1]]");
+      notesHe.push("פתחתי את הפירוט הטכני של EmotionFlow");
+      notesEn.push("opened the EmotionFlow Case Study");
+    } else if (/פתח.*תמצא|פירוט.*תמצא|open find me/.test(q)) {
+      actions.push("[[ACTION:project:2]]");
+      notesHe.push("פתחתי את הפירוט הטכני של תמצא לי");
+      notesEn.push("opened the Find Me Case Study");
+    } else if (/פתח.*ballstrike|פירוט.*ballstrike|open ballstrike/.test(q)) {
+      actions.push("[[ACTION:project:3]]");
+      notesHe.push("פתחתי את הפירוט הטכני של BallStrike");
+      notesEn.push("opened the BallStrike Case Study");
+    } else if (/פתח.*openbars|פירוט.*openbars|open openbars/.test(q)) {
+      actions.push("[[ACTION:project:4]]");
+      notesHe.push("פתחתי את הפירוט הטכני של OpenBars");
+      notesEn.push("opened the OpenBars Case Study");
+    } else if (/פרויקטים|projects/.test(q)) {
+      actions.push("[[ACTION:scroll:projects]]");
+      notesHe.push("גללתי ישר לאזור הפרויקטים");
+      notesEn.push("scrolled straight to the Projects section");
+    } else if (/כישורים|skills/.test(q)) {
+      actions.push("[[ACTION:scroll:skills-section]]");
+      notesHe.push("גללתי לאזור הכישורים");
+      notesEn.push("scrolled to the Skills section");
+    } else if (/צור קשר|contact/.test(q)) {
+      actions.push("[[ACTION:scroll:contact]]");
+      notesHe.push("גללתי לפרטי יצירת הקשר");
+      notesEn.push("scrolled to Contact");
+    }
+
+    if (actions.length > 0) {
+      const tagBlock = actions.join(" ");
+      return isHebrew
+        ? `בוצע! ${notesHe.join(" וגם ")}. רוצה לנסות עוד משהו מגניב על האתר או לשאול על אחד הפרויקטים? ${tagBlock}`
+        : `Done! I ${notesEn.join(" and ")}. Want to try another live site trick or dive into one of Nati's projects? ${tagBlock}`;
+    }
+  }
+
   // 1. Identity & Name
   if (
     /who are you|what is your name|your name|what are you|who is nati-bot|מי אתה|מה השם שלך|איך קוראים לך|מי זה nati-bot|מי זה נתי-בוט/.test(
@@ -128,20 +260,20 @@ function generateLocalAnswer(
     return isHebrew
       ? `תפסת אותי! הנה כל ההפתעות הנסתרות באתר:
 
-1. לחץ כמה פעמים על תמונת הפרופיל של נתי למעלה — היא מתהפכת ב-3D לתמונת Neon AI ומחליפה רקעים וצבעים.
-2. לחיצה רגילה או לחיצה כפולה על אזור ריק ברקע — גל הדף ופיצוץ פוליגונים צבעוני.
-3. החזקת לחיצה ארוכה על אזור ריק ברקע — מפעילה כוח משיכה ששואב אליך את הפוליגונים והצורות 3D.
-4. תפוס ולחץ ישירות על היהלום הצבעוני הנדיר שנופל ברקע לפיצוץ קשת!
-5. תקליד boom (או נםםצ במקלדת עברית) מחוץ לשדות טקסט — פיצוץ זיקוקים על כל המסך!
-6. שים לב מדי פעם לשביט זוהר שחוצה את המסך ברקע.`
+1. לחץ על תמונת הפרופיל של נתי למעלה — סריקת הולוגרמה והיפוך 3D לתמונת Neon AI עם החלפת רקעים וצבעים.
+2. לחיצה רגילה או כפולה על אזור ריק ברקע — גל הדף ופיצוץ פוליגונים צבעוני.
+3. החזקת לחיצה ארוכה על אזור ריק ברקע — מפעילה כוח משיכה ששואב אליך את הפוליגונים.
+4. משחק ציד היהלומים — תפוס 3 יהלומים צבעוניים נדירים (3/3) שנופלים ברקע בשביל פיצוץ זיקוקי ג׳קפוט!
+5. במחשב: תקליד boom (או נםםצ במקלדת עברית) מחוץ לשדות טקסט — פיצוץ זיקוקים על כל המסך!
+6. אני עצמי (NATI-BOT) יכול לשלוט באתר — תגיד לי למשל ״שנה רקע לגשם קוד וצבע לסגול״ או ״תעשה זיקוקים״!`
       : `You caught me! Here are all the hidden Easter eggs on this site:
 
-1. Click Nati's hero portrait repeatedly — 3D coin-flip into his Neon AI portrait plus live background & color morphs.
+1. Click Nati's hero portrait — hologram scanline 3D coin-flip into his Neon AI portrait plus live background & color morphs.
 2. Single-click or double-click any empty spot on the background for shockwaves and rainbow bursts.
 3. Press & hold on an empty background area for a magnetic gravity pull on polygons and 3D shapes.
-4. Catch and click the rare rainbow crystal falling in the background for a prism burst!
-5. Type "boom" anywhere on your keyboard outside text inputs for a full-screen BOOM fireworks burst!
-6. Watch for the occasional glowing shooting comet streaking across the background.`;
+4. Rare Crystal Mini-Game — catch 3 rare rainbow crystals (3/3) falling in the background for a jackpot fireworks show!
+5. On desktop: type "boom" anywhere outside text inputs for a full-screen BOOM fireworks burst!
+6. Live Bot Control — ask me to control the site directly (e.g. "Switch to Code Rain & purple" or "Trigger fireworks")!`;
   }
 
   // 3. Portfolio / This Website Architecture
@@ -151,8 +283,8 @@ function generateLocalAnswer(
     )
   ) {
     return isHebrew
-      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס חכם עם התאמת ביצועים אוטומטית — כולל 6 סגנונות שונים לגמרי (משולשים, חלת דבש, שברי קריסטל, רשת נוירונים עם פולסים חיים, גלי אנרגיה וספירלה), 6 צבעים + מעבר צבעים חי המסונכרן לכל האתר, צורות 3D מעורבבות עם יהלומים צבעוניים נדירים (Easter Eggs) ואפקטי קליק — וכמובן אותי, NATI-BOT, בסטרימינג על Edge עם RAG.`
-      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background uses a custom auto-scaling high-FPS canvas engine with 6 distinct visual worlds (Triangles, Honeycomb, Crystal Shards, Neural Network with live pulses, Energy Waves, and Spiral Vortex), 6 palettes + full-site live Color Flow, mixed falling 3D shapes with rare rainbow Easter-egg crystals, interactive click & avatar bursts, and me (NATI-BOT) streaming on Edge with RAG.`;
+      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס חכם עם התאמת ביצועים אוטומטית — כולל 8 עולמות שונים לגמרי (משולשים, חלת דבש, קריסטלים, רשת נוירונים, גלים, ספירלה, גשם קוד ושמי כוכבים), 6 צבעים + מעבר צבעים חי המסונכרן לכל האתר, ניצוצות עכבר, תאורה המגיבה לגלילה, משחק ציד 3/3 יהלומים נדירים, חלונות Case Study לכל פרויקט — וכמובן אותי (NATI-BOT) בסטרימינג עם RAG, קלט קולי ויכולת לשלוט באתר בלייב.`
+      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background uses a custom auto-scaling high-FPS canvas engine with 8 distinct visual worlds (Triangles, Honeycomb, Crystals, Neural Net, Energy Waves, Spiral Vortex, Code Rain, and Starfield), 6 palettes + full-site live Color Flow, optional cursor sparks, scroll-reactive lighting, a 3/3 rare rainbow crystal mini-game, technical Case Study project modals, and me (NATI-BOT) streaming on Edge with RAG, voice mic input, and live site control.`;
   }
 
   // 4. DataMap + RAG

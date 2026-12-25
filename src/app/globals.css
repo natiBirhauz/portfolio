@@ -131,6 +131,53 @@ body {
   opacity: 1;
 }
 
+/* Hologram scanline sweep during avatar 3D flip */
+@keyframes hologram-sweep {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(130%);
+    opacity: 0;
+  }
+}
+
+.hologram-scanline {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(var(--accent-rgb), 0.55) 45%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(var(--accent-2-rgb), 0.55) 55%,
+    transparent
+  );
+  animation: hologram-sweep 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Smooth Ken Burns live motion preview on project card hover */
+@keyframes ken-burns {
+  0% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.11) translate3d(-1.8%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(1.4%, 0.8%, 0);
+  }
+}
+
+.group:hover .project-hover-motion {
+  animation: ken-burns 7s ease-in-out infinite alternate;
+}
+
 /* CanvasUI Landing Rails */
 .landing-rail {
   width: 1px;
@@ -214,7 +261,9 @@ body {
   .animate-pulse-subtle,
   .animate-ping,
   .animate-bounce,
-  .avatar-conic-aura {
+  .avatar-conic-aura,
+  .hologram-scanline,
+  .group:hover .project-hover-motion {
     animation: none !important;
   }
 }

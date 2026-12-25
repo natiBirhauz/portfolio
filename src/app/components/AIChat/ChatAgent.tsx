@@ -4,13 +4,36 @@ import Image from "next/image";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useLang } from "../../context/LangContext";
+import {
+  BotAction,
+  describeBotAction,
+  dispatchBotAction,
+  parseBotActions,
+  stripPartialActionTag,
+} from "../../lib/botActions";
 
-type Msg = { role: "user" | "assistant"; content: string; ts?: string };
+type Msg = {
+  role: "user" | "assistant";
+  content: string;
+  ts?: string;
+  actions?: BotAction[];
+};
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 const LINK_REGEX = /(https?:\/\/[^\s)<>]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
 
 function renderFormattedText(raw: string): React.ReactNode {
-  const clean = raw.replace(/\*\*/g, "").replace(/\*/g, "");
+  const clean = stripPartialActionTag(raw).replace(/\*\*/g, "").replace(/\*/g, "");
   const parts = clean.split(LINK_REGEX);
 
   return parts.map((part, idx) => {
@@ -54,22 +77,22 @@ function getSmartFollowUps(lastAssistantText: string, isHe: boolean): string[] {
   const lower = lastAssistantText.toLowerCase();
   if (lower.includes("datamap")) {
     return isHe
-      ? ["ספר גם על EmotionFlow", "מה הניסיון הצבאי של נתי?", "איך ליצור קשר?"]
-      : ["Tell me about EmotionFlow", "What is Nati's military leadership background?", "How can I contact Nati?"];
+      ? ["פתח פירוט טכני על DataMap", "ספר גם על EmotionFlow", "איך ליצור קשר?"]
+      : ["Open DataMap Case Study", "Tell me about EmotionFlow", "How can I contact Nati?"];
   }
   if (lower.includes("emotionflow") || lower.includes("openbars")) {
     return isHe
-      ? ["איך נבנה DataMap?", "מה ההשכלה של נתי?", "למה לגייס את נתי?"]
-      : ["How was DataMap built?", "Tell me about Nati's education", "Why hire Nati?"];
+      ? ["שנה רקע לגשם קוד", "איך נבנה DataMap?", "למה לגייס את נתי?"]
+      : ["Switch background to Code Rain", "How was DataMap built?", "Why hire Nati?"];
   }
   if (lower.includes("nati4455@gmail.com") || lower.includes("linkedin")) {
     return isHe
-      ? ["ספר על הפרויקטים הבולטים", "איך נבנה האתר הזה?"]
-      : ["Show me Nati's flagship projects", "How was this portfolio built?"];
+      ? ["תראה לי את הפרויקטים", "יש סודות באתר?"]
+      : ["Show me the projects", "Any hidden Easter eggs?"];
   }
   return isHe
-    ? ["ספר על OpenBars", "איך נבנה האתר הזה?", "איך ליצור קשר עם נתי?"]
-    : ["Tell me about OpenBars", "How was this portfolio built?", "How can I reach Nati?"];
+    ? ["שנה צבע לסגול והפעל גשם קוד", "תראה לי את הפרויקטים", "יש סודות באתר?"]
+    : ["Switch to Purple & Code Rain", "Show me the projects", "Any hidden Easter eggs?"];
 }
 
 export default function ChatAgent() {
@@ -79,9 +102,26 @@ export default function ChatAgent() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  // Detect browser Web Speech API support
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    setVoiceSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
 
   const scrollToBottom = () => {
     const el = messagesContainerRef.current;
@@ -97,15 +137,15 @@ export default function ChatAgent() {
       isHe
         ? [
             "מה היכולות העיקריות של נתי?",
-            "ספר על הניסיון שלו ב-AI ו-LangGraph",
             "איך נבנה DataMap ומה תפקיד ה-RAG?",
-            "איך ליצור קשר עם נתי?",
+            "שנה רקע לגשם קוד וצבע לסגול 🎨",
+            "יש סודות באתר?",
           ]
         : [
             "What are Nati's core AI & Full-Stack skills?",
-            "Tell me about Nati's background & experience",
             "How was DataMap built and what role does RAG play?",
-            "How can I contact Nati?",
+            "Switch background to Code Rain & Purple 🎨",
+            "Any hidden Easter eggs?",
           ],
     [isHe]
   );
@@ -122,15 +162,15 @@ export default function ChatAgent() {
     const phrases = isHe
       ? [
           "שאל על הסטאק של נתי...",
+          "נסה: 'שנה רקע לגשם קוד' או 'תעשה פיצוץ'...",
           "איך נבנה DataMap...",
-          "ספר על התואר השני ב-AI...",
-          "איך נבנה האתר הזה?",
+          "דבר איתי גם במיקרופון 🎙️",
         ]
       : [
           "Ask about Nati's tech stack...",
+          "Try: 'Switch to Code Rain' or 'Show me projects'...",
           "Ask how DataMap uses RAG...",
-          "Ask about his M.Sc. in A.I....",
-          "Ask how this portfolio was built...",
+          "Or tap the mic to talk 🎙️",
         ];
     let i = 0;
     setPlaceholder(phrases[0]);
@@ -141,13 +181,58 @@ export default function ChatAgent() {
     return () => clearInterval(iv);
   }, [isHe]);
 
+  const toggleVoice = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = isHe ? "he-IL" : "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      rec.onresult = (event) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0]?.transcript || "";
+        }
+        setInput(transcript.trim());
+      };
+
+      rec.onerror = () => setListening(false);
+      rec.onend = () => {
+        setListening(false);
+        textareaRef.current?.focus();
+      };
+
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
   const stopGenerating = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setLoading(false);
-    // Clean up empty assistant bubble if stopped before first token arrived
     setMessages((prev) => {
-      if (prev.length > 0 && prev[prev.length - 1].role === "assistant" && !prev[prev.length - 1].content.trim()) {
+      if (
+        prev.length > 0 &&
+        prev[prev.length - 1].role === "assistant" &&
+        !prev[prev.length - 1].content.trim()
+      ) {
         return prev.slice(0, -1);
       }
       return prev;
@@ -161,7 +246,8 @@ export default function ChatAgent() {
 
   const copyMessage = async (text: string, idx: number) => {
     try {
-      await navigator.clipboard.writeText(text.replace(/\*\*/g, "").replace(/\*/g, ""));
+      const { cleanText } = parseBotActions(text);
+      await navigator.clipboard.writeText(cleanText.replace(/\*\*/g, "").replace(/\*/g, ""));
       setCopiedIndex(idx);
       setTimeout(() => setCopiedIndex(null), 1600);
     } catch {
@@ -169,8 +255,31 @@ export default function ChatAgent() {
     }
   };
 
+  const finalizeAssistantMessage = (rawFullText: string) => {
+    const { cleanText, actions } = parseBotActions(rawFullText);
+    setMessages((m) => {
+      const copy = [...m];
+      copy[copy.length - 1] = {
+        role: "assistant",
+        content: cleanText,
+        ts: new Date().toISOString(),
+        actions: actions.length > 0 ? actions : undefined,
+      };
+      return copy;
+    });
+
+    // Execute every agent UI control command live on the page!
+    actions.forEach((act, idx) => {
+      setTimeout(() => dispatchBotAction(act), idx * 140);
+    });
+  };
+
   const send = async (overrideInput?: string) => {
     if (loading) return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+    }
     const payload = overrideInput !== undefined ? overrideInput : input;
     const trimmed = payload.trim();
     if (!trimmed) return;
@@ -183,12 +292,15 @@ export default function ChatAgent() {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    let accumulated = "";
 
     try {
       const res = await fetch("/api/ai-agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: outgoing }),
+        body: JSON.stringify({
+          messages: outgoing.map((m) => ({ role: m.role, content: m.content })),
+        }),
         signal: controller.signal,
       });
 
@@ -220,11 +332,7 @@ export default function ChatAgent() {
 
       if (!res.body) {
         const txt = await res.text();
-        setMessages((m) => {
-          const copy = [...m];
-          copy[copy.length - 1] = { role: "assistant", content: txt, ts: new Date().toISOString() };
-          return copy;
-        });
+        finalizeAssistantMessage(txt);
         return;
       }
 
@@ -262,12 +370,13 @@ export default function ChatAgent() {
                   parsed.choices?.[0]?.message?.content ||
                   "";
                 if (text) {
+                  accumulated += text;
+                  const snapshot = accumulated;
                   setMessages((m) => {
                     const copy = [...m];
-                    const last = copy[copy.length - 1];
                     copy[copy.length - 1] = {
                       role: "assistant",
-                      content: (last?.content || "") + text,
+                      content: snapshot,
                       ts: new Date().toISOString(),
                     };
                     return copy;
@@ -280,18 +389,23 @@ export default function ChatAgent() {
             scrollToBottom();
           }
         } else {
+          accumulated += chunk;
+          const snapshot = accumulated;
           setMessages((m) => {
             const copy = [...m];
-            const last = copy[copy.length - 1];
             copy[copy.length - 1] = {
               role: "assistant",
-              content: (last?.content || "") + chunk,
+              content: snapshot,
               ts: new Date().toISOString(),
             };
             return copy;
           });
           scrollToBottom();
         }
+      }
+
+      if (accumulated) {
+        finalizeAssistantMessage(accumulated);
       }
     } catch (err) {
       if ((err as Error)?.name === "AbortError") return;
@@ -347,13 +461,13 @@ export default function ChatAgent() {
                   Nati-Bot
                 </h3>
                 <span className="rounded-full border accent-surface px-2 py-0.5 font-mono text-[10px]">
-                  {isHe ? "עוזר AI" : "AI Copilot"}
+                  {isHe ? "שולט באתר ⚡" : "Live Agent ⚡"}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {isHe
-                  ? "העוזר החכם לשאלות על נתי, הפרויקטים והניסיון ב-AI."
-                  : "Interactive agent trained on Nati's projects, experience, and AI architecture."}
+                  ? "שאל על נתי והפרויקטים — או בקש ממני לשנות רקע, צבע או לגלול באתר!"
+                  : "Ask about Nati & projects — or tell me to change colors, switch backgrounds, or navigate!"}
               </p>
             </div>
           </div>
@@ -383,12 +497,12 @@ export default function ChatAgent() {
           {messages.length === 0 && (
             <div className="m-auto text-center py-8 px-2">
               <div className="font-mono text-[11px] uppercase tracking-widest accent-text">
-                {isHe ? "מוכן לשיחה" : "Ready to chat"}
+                {isHe ? "מוכן לשיחה ולפעולה" : "Ready to chat & act"}
               </div>
               <p className="mt-2 text-sm text-zinc-400 max-w-md mx-auto">
                 {isHe
-                  ? "בחר אחת מהשאלות המהירות למטה או כתוב כל שאלה על הפרויקטים, הסטאק, התואר השני או הניסיון של נתי."
-                  : "Pick a quick prompt below or ask anything about Nati's projects, LLM pipelines, M.Sc. studies, or experience."}
+                  ? "בחר שאלה למטה, כתוב בקשה כמו 'שנה צבע לסגול' או 'תראה לי את הפרויקטים' — או לחץ על המיקרופון."
+                  : "Pick a prompt below, try 'Switch to Code Rain' or 'Show me projects' — or tap the mic."}
               </p>
             </div>
           )}
@@ -416,6 +530,21 @@ export default function ChatAgent() {
                   </div>
                 ) : null}
               </div>
+
+              {/* Executed Live Action Pills */}
+              {m.actions && m.actions.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {m.actions.map((act, aIdx) => (
+                    <span
+                      key={aIdx}
+                      className="inline-flex items-center gap-1 rounded-full border accent-surface px-2.5 py-0.5 font-mono text-[10px] font-semibold"
+                    >
+                      <span>⚡</span>
+                      <span>{describeBotAction(act, isHe)}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {m.content && (
                 <div className="mt-2 flex items-center justify-between gap-3">
@@ -450,7 +579,7 @@ export default function ChatAgent() {
           ))}
         </div>
 
-        {/* Dynamic Context-Aware Quick / Follow-up Prompts + Input */}
+        {/* Dynamic Follow-up Prompts + Voice/Text Input */}
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {suggestedPrompts.map((p) => (
@@ -473,10 +602,16 @@ export default function ChatAgent() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={placeholder}
+              placeholder={
+                listening
+                  ? isHe
+                    ? "מקשיב לך... דבר עכשיו 🎙️"
+                    : "Listening... speak now 🎙️"
+                  : placeholder
+              }
               className="w-full resize-none bg-transparent p-2 font-sans text-sm text-zinc-100 placeholder-zinc-500 outline-none"
             />
-            <div className="flex items-center justify-between px-2 pb-1">
+            <div className="flex items-center justify-between gap-2 px-2 pb-1">
               <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">
                 {isHe ? (
                   <>
@@ -497,43 +632,71 @@ export default function ChatAgent() {
                 )}
               </span>
 
-              {loading ? (
-                <button
-                  type="button"
-                  onClick={stopGenerating}
-                  className="ms-auto flex h-8 items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-3 font-mono text-xs font-semibold text-red-200 transition-all hover:bg-red-500/25 cursor-pointer"
-                >
-                  <span>■</span>
-                  <span>{isHe ? "עצור" : "Stop"}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => send()}
-                  disabled={!input.trim()}
-                  className={`ms-auto flex h-8 items-center gap-1.5 rounded-lg px-3.5 font-mono text-xs font-semibold transition-all ${
-                    input.trim()
-                      ? "accent-chip-active shadow-lg hover:opacity-90 active:scale-95 cursor-pointer"
-                      : "cursor-not-allowed bg-white/5 text-zinc-500"
-                  }`}
-                >
-                  <span>{isHe ? "שלח" : "Send"}</span>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+              <div className="ms-auto flex items-center gap-1.5">
+                {voiceSupported && !loading && (
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    title={
+                      listening
+                        ? isHe
+                          ? "עצור הקלטה"
+                          : "Stop listening"
+                        : isHe
+                        ? "דבר במיקרופון"
+                        : "Voice input"
+                    }
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-all cursor-pointer ${
+                      listening
+                        ? "border-red-400/70 bg-red-500/20 text-red-300 animate-pulse"
+                        : "border-white/12 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white"
+                    }`}
                   >
-                    <path d="m5 12 7-7 7 7" />
-                    <path d="M12 19V5" />
-                  </svg>
-                </button>
-              )}
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+                    </svg>
+                  </button>
+                )}
+
+                {loading ? (
+                  <button
+                    type="button"
+                    onClick={stopGenerating}
+                    className="flex h-8 items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-3 font-mono text-xs font-semibold text-red-200 transition-all hover:bg-red-500/25 cursor-pointer"
+                  >
+                    <span>■</span>
+                    <span>{isHe ? "עצור" : "Stop"}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => send()}
+                    disabled={!input.trim()}
+                    className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 font-mono text-xs font-semibold transition-all ${
+                      input.trim()
+                        ? "accent-chip-active shadow-lg hover:opacity-90 active:scale-95 cursor-pointer"
+                        : "cursor-not-allowed bg-white/5 text-zinc-500"
+                    }`}
+                  >
+                    <span>{isHe ? "שלח" : "Send"}</span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m5 12 7-7 7 7" />
+                      <path d="M12 19V5" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

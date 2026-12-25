@@ -17,13 +17,16 @@ export type CanvasAIMode =
   | "shards"    // Shattered floating crystal prism islands
   | "neural"    // Pure AI Neural Network with live firing pulses
   | "quantum"   // Flowing 3D-projected glowing Energy Wave ribbons
-  | "vortex";   // Rotating Polar Spiral Galaxy
+  | "vortex"    // Rotating Polar Spiral Galaxy
+  | "matrix"    // Falling neon cyber code rain
+  | "stars";    // Deep twinkling starfield with cursor constellations
 
 export interface CanvasEffects {
   glow: boolean;
   motionSmear: boolean;
   pulse: boolean;
   pixelate: boolean;
+  cursorTrail: boolean;
 }
 
 type InternalTier = "eco" | "standard";
@@ -88,6 +91,27 @@ interface ShootingComet {
   maxLife: number;
   hue: number;
 }
+
+interface TrailSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
+  maxLife: number;
+  hue: number;
+}
+
+interface MatrixColumn {
+  x: number;
+  y: number;
+  speed: number;
+  length: number;
+  seed: number;
+}
+
+const MATRIX_GLYPHS = "01アイウエオカキクケコ∑λΩ{}<>/=+-";
 
 interface RainShape {
   x: number;
@@ -239,6 +263,7 @@ export default function LowPolyCanvas({
     motionSmear: false,
     pulse: false,
     pixelate: false,
+    cursorTrail: false,
   },
   wireframeOnly = false,
   paused = false,
@@ -285,6 +310,8 @@ export default function LowPolyCanvas({
   const burstsRef = useRef<BurstParticle[]>([]);
   const ringsRef = useRef<ShockRing[]>([]);
   const cometRef = useRef<ShootingComet | null>(null);
+  const trailRef = useRef<TrailSpark[]>([]);
+  const matrixRef = useRef<MatrixColumn[]>([]);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => { modeRef.current = mode; }, [mode]);
@@ -357,10 +384,41 @@ export default function LowPolyCanvas({
 
     const cfg =
       tier === "eco"
-        ? { stepMult: 1.55, ringCount: 6, hexMult: 1.42, maxCols: 10, maxRows: 7, neuralCount: 38 }
-        : { stepMult: 1.15, ringCount: 8, hexMult: 1.1, maxCols: 14, maxRows: 10, neuralCount: 60 };
+        ? { stepMult: 1.55, ringCount: 6, hexMult: 1.42, maxCols: 10, maxRows: 7, neuralCount: 38, starCount: 75 }
+        : { stepMult: 1.15, ringCount: 8, hexMult: 1.1, maxCols: 14, maxRows: 10, neuralCount: 60, starCount: 120 };
 
-    if (curMode === "neural") {
+    if (curMode === "matrix") {
+      const colStep = tier === "eco" ? 30 : 22;
+      const colCount = Math.min(72, Math.max(18, Math.floor(width / colStep)));
+      const cols: MatrixColumn[] = [];
+      for (let i = 0; i < colCount; i++) {
+        cols.push({
+          x: (i + 0.5) * (width / colCount),
+          y: Math.random() * height,
+          speed: 75 + Math.random() * 145,
+          length: 7 + Math.floor(Math.random() * 11),
+          seed: Math.floor(Math.random() * MATRIX_GLYPHS.length),
+        });
+      }
+      matrixRef.current = cols;
+    } else if (curMode === "stars") {
+      for (let i = 0; i < cfg.starCount; i++) {
+        const bx = Math.random() * width;
+        const by = Math.random() * height;
+        points.push({
+          baseX: bx,
+          baseY: by,
+          x: bx,
+          y: by,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.2 + Math.random() * 2.2,
+          radius: 0.4 + Math.random() * 0.9, // depth parallax factor
+          nodeSize: 0.9 + Math.random() * 1.9,
+        });
+      }
+    } else if (curMode === "neural") {
       for (let i = 0; i < cfg.neuralCount; i++) {
         const bx = Math.random() * width;
         const by = Math.random() * height;
@@ -623,8 +681,8 @@ export default function LowPolyCanvas({
         const hitRadius = s.baseScale * s.z * 1.4;
         if (s.pattern === "rare" && distSq < hitRadius * hitRadius) {
           hitRare = true;
-          // Respawn this rare crystal up top after jackpot burst!
           rain[i] = createRainShape(width, -80, false);
+          window.dispatchEvent(new Event("canvas-rare-catch"));
           continue;
         }
         if (distSq < 280 * 280 && distSq > 1) {
@@ -703,6 +761,22 @@ export default function LowPolyCanvas({
       mouseRef.current.x = e.clientX;
       mouseRef.current.y = e.clientY;
       mouseRef.current.active = true;
+
+      if (effectsRef.current.cursorTrail && !pausedRef.current) {
+        trailRef.current.push({
+          x: e.clientX + (Math.random() - 0.5) * 6,
+          y: e.clientY + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 26,
+          vy: (Math.random() - 0.5) * 26 - 10,
+          size: 2.2 + Math.random() * 2.4,
+          life: 0,
+          maxLife: 0.42 + Math.random() * 0.22,
+          hue: (liveColorRef.current.hueBase + (Math.random() - 0.5) * 45 + 360) % 360,
+        });
+        if (trailRef.current.length > 55) {
+          trailRef.current = trailRef.current.slice(-55);
+        }
+      }
     };
 
     const handlePointerDown = (e: PointerEvent) => {
@@ -1042,6 +1116,12 @@ export default function LowPolyCanvas({
         ctx.clearRect(0, 0, width, height);
       }
 
+      // Scroll-reactive ambient depth & gentle light vertical sweep (zero scroll listener!)
+      const scrollY = window.scrollY || 0;
+      const docSpan = Math.max(1, document.documentElement.scrollHeight - height);
+      const scrollRatio = Math.min(1, Math.max(0, scrollY / docSpan));
+      const scrollHueTilt = scrollRatio * 18;
+
       let lightX: number;
       let lightY: number;
       if (mouse.active) {
@@ -1051,8 +1131,8 @@ export default function LowPolyCanvas({
         lightX = gyroRef.current.nx * width;
         lightY = gyroRef.current.ny * height;
       } else {
-        lightX = width * (0.52 + Math.cos(timeSec * 0.28) * 0.28);
-        lightY = height * (0.36 + Math.sin(timeSec * 0.34) * 0.22);
+        lightX = width * (0.5 + Math.cos(timeSec * 0.28 + scrollRatio * 2.2) * 0.28);
+        lightY = height * (0.26 + scrollRatio * 0.42 + Math.sin(timeSec * 0.34) * 0.14);
       }
 
       const sr = lc.strokeRgb[0] | 0;
@@ -1080,11 +1160,128 @@ export default function LowPolyCanvas({
       const doPulse = activeEffects.pulse;
       const doPixel = activeEffects.pixelate;
       const auroraShift =
-        !isDynamicFlow && curPalette === "aurora" ? Math.sin(timeSec * 0.45) * 45 : 0;
+        (!isDynamicFlow && curPalette === "aurora" ? Math.sin(timeSec * 0.45) * 45 : 0) +
+        scrollHueTilt;
       const glowBoost = activeEffects.glow ? 0.25 : 0;
 
+      // MODE 0A: CYBER MATRIX CODE RAIN
+      if (curMode === "matrix") {
+        const cols = matrixRef.current;
+        const fontSize = tierRef.current === "eco" ? 15 : 14;
+        ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = "center";
+
+        for (let i = 0; i < cols.length; i++) {
+          const col = cols[i];
+          if (!isPaused) {
+            const speedBoost = mouse.down ? 1.85 : 1;
+            col.y += col.speed * speedBoost * dt;
+            if (col.y - col.length * fontSize > height + 20) {
+              col.y = -Math.random() * 140;
+              col.seed = Math.floor(Math.random() * MATRIX_GLYPHS.length);
+            }
+          }
+
+          const nearMouse =
+            mouse.active && Math.abs(col.x - mouse.x) < 110
+              ? 1 - Math.abs(col.x - mouse.x) / 110
+              : 0;
+
+          for (let k = 0; k < col.length; k++) {
+            const gy = col.y - k * (fontSize + 2);
+            if (gy < -fontSize || gy > height + fontSize) continue;
+            const glyphIdx =
+              (col.seed + k + Math.floor(timeSec * 4 + i)) % MATRIX_GLYPHS.length;
+            const ch = MATRIX_GLYPHS[glyphIdx];
+            const tailFade = 1 - k / col.length;
+
+            if (k === 0) {
+              ctx.fillStyle = `rgba(235,255,248,${(0.75 + nearMouse * 0.25).toFixed(2)})`;
+            } else {
+              const alpha = tailFade * (0.38 + nearMouse * 0.45 + glowBoost * 0.25);
+              ctx.fillStyle = `rgba(${sr},${sg},${sb},${Math.min(0.95, alpha).toFixed(2)})`;
+            }
+            ctx.fillText(ch, col.x, gy);
+          }
+        }
+        ctx.textAlign = "start";
+      }
+
+      // MODE 0B: DEEP STARFIELD & CONSTELLATION MAP
+      else if (curMode === "stars") {
+        const constellationR = width < 768 ? 135 : 185;
+        const constellationRSq = constellationR * constellationR;
+        const litStars: { x: number; y: number }[] = [];
+
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const depth = p.radius ?? 0.8;
+          if (!isPaused) {
+            p.phase += p.speed * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.x < 0) p.x += width;
+            if (p.x > width) p.x -= width;
+            if (p.y < 0) p.y += height;
+            if (p.y > height) p.y -= height;
+          }
+
+          // Subtle vertical parallax with page scroll
+          const drawY = ((p.y - scrollY * 0.08 * depth) % height + height) % height;
+          const drawX = p.x;
+          const twinkle = 0.45 + 0.55 * Math.sin(p.phase);
+          const nearCursorSq = mouse.active
+            ? (drawX - mouse.x) * (drawX - mouse.x) + (drawY - mouse.y) * (drawY - mouse.y)
+            : 999999;
+
+          const starR = (p.nodeSize ?? 1.4) * (doPulse ? pulseScale : 1);
+          const isLit = nearCursorSq < constellationRSq;
+          ctx.fillStyle = isLit
+            ? `rgba(${ar},${ag},${ab},${Math.min(1, 0.72 + twinkle * 0.28).toFixed(2)})`
+            : `rgba(${sr},${sg},${sb},${(0.32 + twinkle * 0.52).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(drawX, drawY, isLit ? starR * 1.45 : starR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw constellation ray to cursor & gather lit stars for inter-star web
+          if (isLit) {
+            const distCursor = Math.sqrt(nearCursorSq);
+            const alpha = (1 - distCursor / constellationR) * 0.45;
+            ctx.strokeStyle = `rgba(${sr},${sg},${sb},${alpha.toFixed(2)})`;
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(drawX, drawY);
+            ctx.lineTo(mouse.x, mouse.y);
+            ctx.stroke();
+            litStars.push({ x: drawX, y: drawY });
+          }
+        }
+
+        // Complete true constellation web among all stars inside the cursor radius
+        if (litStars.length > 1) {
+          ctx.lineWidth = 0.75;
+          for (let i = 0; i < litStars.length; i++) {
+            const a = litStars[i];
+            for (let j = i + 1; j < litStars.length; j++) {
+              const b = litStars[j];
+              const ddx = a.x - b.x;
+              const ddy = a.y - b.y;
+              const dSq = ddx * ddx + ddy * ddy;
+              if (dSq < 130 * 130) {
+                const alpha = (1 - Math.sqrt(dSq) / 130) * 0.34;
+                ctx.strokeStyle = `rgba(${ar},${ag},${ab},${alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+              }
+            }
+          }
+        }
+      }
+
       // MODE A: PURE AI NEURAL NETWORK
-      if (curMode === "neural") {
+      else if (curMode === "neural") {
         const linkDist = width < 768 ? 145 : 190;
         const linkDistSq = linkDist * linkDist;
 
@@ -1473,7 +1670,28 @@ export default function LowPolyCanvas({
         }
       }
 
-      // LAYER 3: INTERACTIVE CLICK SHOCKWAVES & COLOR BURST SPARKS
+      // LAYER 3: INTERACTIVE CLICK SHOCKWAVES, COLOR BURSTS & OPTIONAL CURSOR SPARKLE TRAIL
+      if (trailRef.current.length > 0) {
+        const nextTrail: TrailSpark[] = [];
+        for (let i = 0; i < trailRef.current.length; i++) {
+          const sp = trailRef.current[i];
+          if (!isPaused) {
+            sp.life += dt;
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+          }
+          if (sp.life < sp.maxLife) {
+            const alpha = Math.max(0, 1 - sp.life / sp.maxLife);
+            ctx.fillStyle = `hsla(${sp.hue | 0}, 90%, 68%, ${(alpha * 0.85).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, sp.size * alpha, 0, Math.PI * 2);
+            ctx.fill();
+            nextTrail.push(sp);
+          }
+        }
+        trailRef.current = nextTrail;
+      }
+
       if (ringsRef.current.length > 0) {
         const nextRings: ShockRing[] = [];
         for (let i = 0; i < ringsRef.current.length; i++) {

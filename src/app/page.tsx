@@ -2,9 +2,11 @@
 
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import Reveal from "./components/Reveal";
 import SkillSpotlight from "./components/SkillSpotlight";
+import ScrambleText from "./components/ScrambleText";
+import ProjectModal, { ProjectModalData } from "./components/ProjectModal";
 import LowPolyCanvas, {
   CanvasAIMode,
   CanvasEffects,
@@ -12,10 +14,11 @@ import LowPolyCanvas, {
 } from "./components/LowPolyCanvas";
 import CanvasAIDock from "./components/CanvasAIDock";
 import { PALETTE_LIST, applyPaletteTheme } from "./lib/themePalettes";
+import { BotAction } from "./lib/botActions";
 import { useLang } from "./context/LangContext";
 import ChatAgent from "./components/AIChat/ChatAgent";
 
-const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v3";
+const CANVAS_STORAGE_KEY = "nati_portfolio_canvas_v4";
 
 type ProjectCategory = "all" | "ai" | "web" | "games";
 
@@ -84,6 +87,8 @@ const MODE_CYCLE: CanvasAIMode[] = [
   "hexagons",
   "shards",
   "vortex",
+  "matrix",
+  "stars",
 ];
 
 const DEFAULT_EFFECTS: CanvasEffects = {
@@ -91,12 +96,58 @@ const DEFAULT_EFFECTS: CanvasEffects = {
   motionSmear: false,
   pulse: false,
   pixelate: false,
+  cursorTrail: false,
 };
 
+// Gentle magnetic pull wrapper for primary Hero buttons (zero React re-renders)
+function MagneticLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 320, damping: 18 });
+  const sy = useSpring(y, { stiffness: 320, damping: 18 });
+
+  const handleMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    x.set(dx * 0.22);
+    y.set(dy * 0.22);
+  };
+
+  const handleLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  return (
+    <motion.a
+      href={href}
+      style={{ x: sx, y: sy }}
+      onPointerMove={handleMove}
+      onPointerLeave={handleLeave}
+      whileTap={{ scale: 0.95 }}
+      className={className}
+    >
+      {children}
+    </motion.a>
+  );
+}
+
 export default function Home() {
-  const { t, lang } = useLang();
+  const { t, lang, setLanguage } = useLang();
   const isHe = lang === "he";
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>("all");
+  const [selectedProjectIdx, setSelectedProjectIdx] = useState<number | null>(null);
+
   const [canvasMode, setCanvasMode] = useState<CanvasAIMode>("core");
   const [canvasPalette, setCanvasPalette] = useState<CanvasPalette>("emerald");
   const [dynamicColors, setDynamicColors] = useState(false);
@@ -106,21 +157,53 @@ export default function Home() {
   const [resetSignal, setResetSignal] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hero Avatar Interactive Easter Egg + 3D Flip Portrait state
+  // Hero Avatar Interactive State + Hologram Scanline Flip
   const [avatarClicks, setAvatarClicks] = useState(0);
   const [altAvatar, setAltAvatar] = useState(false);
   const [avatarQuip, setAvatarQuip] = useState<string | null>(null);
   const [avatarAnimKey, setAvatarAnimKey] = useState(0);
+  const [hologramKey, setHologramKey] = useState(0);
   const [hasFinePointer, setHasFinePointer] = useState(true);
   const avatarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const avatarBoxRef = useRef<HTMLButtonElement | null>(null);
 
-  // Copy email state + Secret keyboard Easter Egg toast
+  // Copy email + Floating Toast (BOOM / Rare Crystal 3/3 Mini-Game)
   const [emailCopied, setEmailCopied] = useState(false);
-  const [secretToast, setSecretToast] = useState<string | null>(null);
-  const secretTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [bannerToast, setBannerToast] = useState<string | null>(null);
+  const rareCatchRef = useRef(0);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Restore saved preferences + detect desktop pointer (so keyboard hint never shows on phones)
+  const showTopToast = useCallback((msg: string, durationMs = 3400) => {
+    setBannerToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setBannerToast(null), durationMs);
+  }, []);
+
+  const triggerFireworksShow = useCallback((waves = 5) => {
+    setCanvasPaused(false);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const points = [
+      { x: w * 0.22, y: h * 0.3 },
+      { x: w * 0.78, y: h * 0.34 },
+      { x: w * 0.5, y: h * 0.24 },
+      { x: w * 0.34, y: h * 0.56 },
+      { x: w * 0.66, y: h * 0.52 },
+      { x: w * 0.5, y: h * 0.42 },
+    ].slice(0, waves);
+
+    points.forEach(({ x, y }, idx) => {
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent("canvas-avatar-burst", {
+            detail: { x, y, celebratory: true },
+          })
+        );
+      }, idx * 140);
+    });
+  }, []);
+
+  // Restore saved preferences + detect desktop pointer
   useEffect(() => {
     window.scrollTo(0, 0);
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -142,9 +225,7 @@ export default function Home() {
       // ignore
     }
 
-    if (prefersReduced) {
-      setCanvasPaused(true);
-    }
+    if (prefersReduced) setCanvasPaused(true);
     setHydrated(true);
   }, []);
 
@@ -167,7 +248,7 @@ export default function Home() {
     }
   }, [hydrated, canvasMode, canvasPalette, dynamicColors, canvasEffects, wireframeMode]);
 
-  // Sync site accent colors with active palette
+  // Sync full-site CSS accent variables
   useEffect(() => {
     if (!dynamicColors) {
       applyPaletteTheme(canvasPalette);
@@ -177,11 +258,40 @@ export default function Home() {
   useEffect(() => {
     return () => {
       if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
-      if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  // Secret keyboard Easter Egg: typing "boom" (or "נםםצ" on Hebrew keyboard / "בום") triggers BOOM fireworks!
+  // #19 — Rare Rainbow Crystal Mini-Game (catch 3/3 for Jackpot!)
+  useEffect(() => {
+    const onRareCatch = () => {
+      rareCatchRef.current += 1;
+      const count = rareCatchRef.current;
+      if (count < 3) {
+        showTopToast(
+          isHe
+            ? `💎 תפסת יהלום נדיר! (${count}/3)`
+            : `💎 Rare crystal caught! (${count}/3)`,
+          2600
+        );
+      } else {
+        rareCatchRef.current = 0;
+        setDynamicColors(true);
+        setCanvasEffects((prev) => ({ ...prev, glow: true }));
+        triggerFireworksShow(6);
+        showTopToast(
+          isHe
+            ? "🏆 אלוף! תפסת 3/3 יהלומים נדירים!"
+            : "🏆 Jackpot! Caught 3/3 rare crystals!",
+          4200
+        );
+      }
+    };
+    window.addEventListener("canvas-rare-catch", onRareCatch);
+    return () => window.removeEventListener("canvas-rare-catch", onRareCatch);
+  }, [isHe, showTopToast, triggerFireworksShow]);
+
+  // Secret keyboard Easter Egg: "boom" / "נםםצ" / "בום"
   useEffect(() => {
     let buffer = "";
     const onKeyDown = (e: KeyboardEvent) => {
@@ -199,38 +309,68 @@ export default function Home() {
 
       if (buffer.endsWith("boom") || buffer.endsWith("נםםצ") || buffer.endsWith("בום")) {
         buffer = "";
-        setCanvasPaused(false);
         setAltAvatar((v) => !v);
+        setHologramKey((k) => k + 1);
         setDynamicColors(true);
         setCanvasEffects((prev) => ({ ...prev, glow: true }));
-
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        [
-          { x: w * 0.22, y: h * 0.3, delay: 0 },
-          { x: w * 0.78, y: h * 0.34, delay: 140 },
-          { x: w * 0.5, y: h * 0.24, delay: 280 },
-          { x: w * 0.35, y: h * 0.55, delay: 420 },
-          { x: w * 0.65, y: h * 0.52, delay: 560 },
-        ].forEach(({ x, y, delay }) => {
-          setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent("canvas-avatar-burst", {
-                detail: { x, y, celebratory: true },
-              })
-            );
-          }, delay);
-        });
-
-        setSecretToast(isHe ? "💥 BOOM! מצאת את קוד המקלדת!" : "💥 BOOM! Secret code unlocked!");
-        if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
-        secretTimerRef.current = setTimeout(() => setSecretToast(null), 3500);
+        triggerFireworksShow(5);
+        showTopToast(isHe ? "💥 BOOM! מצאת את קוד המקלדת!" : "💥 BOOM! Secret code unlocked!", 3600);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isHe]);
+  }, [isHe, showTopToast, triggerFireworksShow]);
+
+  // #16 — NATI-BOT Live Website Control Action Handler!
+  useEffect(() => {
+    const validPalettes = new Set<string>(PALETTE_LIST.map((p) => p.id));
+    const validModes = new Set<string>(MODE_CYCLE);
+
+    const onBotAction = (e: Event) => {
+      const action = (e as CustomEvent<BotAction>).detail;
+      if (!action) return;
+
+      switch (action.type) {
+        case "palette":
+          if (validPalettes.has(action.value)) {
+            setDynamicColors(false);
+            setCanvasPalette(action.value as CanvasPalette);
+          }
+          break;
+        case "mode":
+          if (validModes.has(action.value)) {
+            setCanvasPaused(false);
+            setCanvasMode(action.value as CanvasAIMode);
+          }
+          break;
+        case "dynamic":
+          setDynamicColors(action.value !== "off");
+          break;
+        case "burst":
+          triggerFireworksShow(5);
+          break;
+        case "lang":
+          if (action.value === "he" || action.value === "en") {
+            setLanguage(action.value);
+          }
+          break;
+        case "scroll":
+          document.getElementById(action.value)?.scrollIntoView({ behavior: "smooth" });
+          break;
+        case "project": {
+          const idx = parseInt(action.value, 10);
+          if (!Number.isNaN(idx) && idx >= 0 && idx < PROJECTS.length) {
+            setSelectedProjectIdx(idx);
+          }
+          break;
+        }
+      }
+    };
+
+    window.addEventListener("nati-bot-action", onBotAction);
+    return () => window.removeEventListener("nati-bot-action", onBotAction);
+  }, [setLanguage, triggerFireworksShow]);
 
   const handlePaletteSelect = useCallback((p: CanvasPalette) => {
     setDynamicColors(false);
@@ -242,7 +382,6 @@ export default function Home() {
     setAvatarClicks(nextClicks);
     setAvatarAnimKey((k) => k + 1);
 
-    // On mobile/touch devices, omit the 5th keyboard "boom" tip
     const quips = hasFinePointer ? t.hero.avatarQuips : t.hero.avatarQuips.slice(0, 4);
     const step = (nextClicks - 1) % quips.length;
     setAvatarQuip(quips[step]);
@@ -250,7 +389,6 @@ export default function Home() {
     if (avatarTimerRef.current) clearTimeout(avatarTimerRef.current);
     avatarTimerRef.current = setTimeout(() => setAvatarQuip(null), 4400);
 
-    // Emit glowing low-poly prism burst right behind the avatar
     if (avatarBoxRef.current) {
       const rect = avatarBoxRef.current.getBoundingClientRect();
       window.dispatchEvent(
@@ -266,25 +404,22 @@ export default function Home() {
 
     if (step === 0) {
       setAltAvatar(true);
+      setHologramKey((k) => k + 1);
     } else if (step === 1) {
-      setCanvasMode((prev) => {
-        const idx = MODE_CYCLE.indexOf(prev);
-        return MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
-      });
+      setCanvasMode((prev) => MODE_CYCLE[(MODE_CYCLE.indexOf(prev) + 1) % MODE_CYCLE.length]);
     } else if (step === 2) {
       setAltAvatar((v) => !v);
+      setHologramKey((k) => k + 1);
       setDynamicColors(false);
       setCanvasPalette((prev) => {
         const idx = PALETTE_LIST.findIndex((p) => p.id === prev);
         return PALETTE_LIST[(idx + 1) % PALETTE_LIST.length].id;
       });
     } else if (step === 3) {
-      setCanvasMode((prev) => {
-        const idx = MODE_CYCLE.indexOf(prev);
-        return MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
-      });
+      setCanvasMode((prev) => MODE_CYCLE[(MODE_CYCLE.indexOf(prev) + 1) % MODE_CYCLE.length]);
     } else if (step === 4) {
       setAltAvatar((v) => !v);
+      setHologramKey((k) => k + 1);
       setDynamicColors(true);
     }
   };
@@ -309,10 +444,25 @@ export default function Home() {
     setCanvasEffects((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // #1 — 3D Metal-Card Tilt + Cursor Spotlight Sheen (pure direct DOM style, zero re-renders!)
   const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    if (!hasFinePointer) return;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const rx = ((y / rect.height) - 0.5) * -6.5;
+    const ry = ((x / rect.width) - 0.5) * 6.5;
+    el.style.transitionDuration = "80ms";
+    el.style.setProperty("--mx", `${x}px`);
+    el.style.setProperty("--my", `${y}px`);
+    el.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px)`;
+  };
+
+  const handleCardMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    el.style.transitionDuration = "280ms";
+    el.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)";
   };
 
   const handleCopyEmail = async (e: React.MouseEvent) => {
@@ -323,13 +473,31 @@ export default function Home() {
       setEmailCopied(true);
       setTimeout(() => setEmailCopied(false), 2000);
     } catch {
-      // clipboard unavailable
+      // ignore
     }
   };
 
   const visibleProjects = PROJECTS.filter((p) =>
     activeCategory === "all" ? true : p.category === activeCategory
   );
+
+  const selectedProjectData: ProjectModalData | null =
+    selectedProjectIdx !== null
+      ? {
+          index: PROJECTS[selectedProjectIdx].index,
+          image: PROJECTS[selectedProjectIdx].image,
+          link: PROJECTS[selectedProjectIdx].link,
+          git: PROJECTS[selectedProjectIdx].git,
+          download: PROJECTS[selectedProjectIdx].download,
+          hideViewProject: PROJECTS[selectedProjectIdx].hideViewProject,
+          tags: PROJECTS[selectedProjectIdx].tags,
+          title: t.projectList[selectedProjectIdx].title,
+          highlight: t.projectList[selectedProjectIdx].highlight,
+          challenge: t.projectList[selectedProjectIdx].challenge,
+          architecture: t.projectList[selectedProjectIdx].architecture,
+          impact: t.projectList[selectedProjectIdx].impact,
+        }
+      : null;
 
   const categoryTabs: { id: ProjectCategory; label: string }[] = [
     { id: "all", label: t.projects.categories.all },
@@ -340,7 +508,7 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
-      {/* Unified Auto-Scaling 6-World Low-Poly + Mixed/Rare 3D Shapes + Click FX Engine */}
+      {/* Unified 8-World Auto-Scaling Canvas + Mixed/Rare 3D Shapes + Click FX + Cursor Sparks */}
       <LowPolyCanvas
         mode={canvasMode}
         palette={canvasPalette}
@@ -368,16 +536,22 @@ export default function Home() {
         onReset={handleCanvasReset}
       />
 
-      {/* Secret Overdrive Toast */}
+      {/* #10 — Technical Case Study Modal */}
+      <ProjectModal
+        project={selectedProjectData}
+        onClose={() => setSelectedProjectIdx(null)}
+      />
+
+      {/* Floating Celebration / Rare Crystal Catch Toast */}
       <AnimatePresence>
-        {secretToast && (
+        {bannerToast && (
           <motion.div
             initial={{ opacity: 0, y: -16, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.94 }}
-            className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full border accent-surface bg-zinc-950/92 px-5 py-2 text-xs font-bold shadow-2xl backdrop-blur-md"
+            className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border accent-surface bg-zinc-950/94 px-5 py-2 text-xs font-bold shadow-2xl backdrop-blur-md"
           >
-            {secretToast}
+            {bannerToast}
           </motion.div>
         )}
       </AnimatePresence>
@@ -419,6 +593,7 @@ export default function Home() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-2 rounded-full avatar-conic-aura opacity-85 blur-md group-hover:opacity-100 transition duration-500"
               />
+
               <motion.button
                 ref={avatarBoxRef}
                 type="button"
@@ -436,7 +611,6 @@ export default function Home() {
                   style={{ transformStyle: "preserve-3d" }}
                   className="relative h-full w-full"
                 >
-                  {/* Front: Classic Low-Poly Portrait */}
                   <div
                     style={{ backfaceVisibility: "hidden" }}
                     className="absolute inset-0 h-full w-full"
@@ -450,7 +624,6 @@ export default function Home() {
                       priority
                     />
                   </div>
-                  {/* Back: Neon Cyber-AI Alternate Portrait */}
                   <div
                     style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
                     className="absolute inset-0 h-full w-full"
@@ -465,13 +638,23 @@ export default function Home() {
                     />
                   </div>
                 </motion.div>
+
+                {/* #20 — Hologram Scanline Sweep Overlay on 3D Flip */}
+                {hologramKey > 0 && (
+                  <div
+                    key={hologramKey}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20 hologram-scanline"
+                  />
+                )}
               </motion.button>
             </div>
           </Reveal>
 
+          {/* #8 — Scramble Text Reveal Hero Title */}
           <Reveal direction="up" delay={150}>
             <h1 className="text-[clamp(2.3rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.08] text-white">
-              {t.hero.title}
+              <ScrambleText text={t.hero.title} />
             </h1>
           </Reveal>
 
@@ -481,11 +664,12 @@ export default function Home() {
             </p>
           </Reveal>
 
+          {/* #2 — Magnetic Primary CTA Buttons */}
           <Reveal direction="up" delay={300}>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <a
+              <MagneticLink
                 href="#projects"
-                className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold tracking-tight text-black transition-all duration-200 hover:bg-zinc-200 active:scale-95 shadow-lg shadow-white/10"
+                className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold tracking-tight text-black transition-colors duration-200 hover:bg-zinc-200 shadow-lg shadow-white/10"
               >
                 <span>{t.nav.projects}</span>
                 <svg
@@ -503,15 +687,15 @@ export default function Home() {
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" />
                 </svg>
-              </a>
+              </MagneticLink>
 
-              <a
+              <MagneticLink
                 href="#ai-agent"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/75 px-6 text-sm font-medium text-zinc-100 backdrop-blur-md transition-all duration-200 accent-hover-border hover:text-white active:scale-95"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-zinc-950/75 px-6 text-sm font-medium text-zinc-100 backdrop-blur-md transition-colors duration-200 accent-hover-border hover:text-white"
               >
                 <span>NATI-BOT</span>
                 <span className="flex h-1.5 w-1.5 rounded-full accent-dot" />
-              </a>
+              </MagneticLink>
             </div>
           </Reveal>
 
@@ -595,7 +779,6 @@ export default function Home() {
               </h2>
             </div>
 
-            {/* Clean Category Filter Pills */}
             <div className="flex flex-wrap items-center gap-2">
               {categoryTabs.map((cat) => {
                 const selected = activeCategory === cat.id;
@@ -623,14 +806,14 @@ export default function Home() {
 
               return (
                 <Reveal key={project.key} direction="up" delay={delays[idx % 4]}>
-                  <motion.div
+                  <div
                     onMouseMove={handleCardMouseMove}
-                    whileHover={{ y: -4 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                    className="card-spotlight group relative flex flex-col justify-between rounded-2xl border border-white/14 bg-zinc-950/86 p-5 sm:p-6 backdrop-blur-md transition-all duration-300 h-full accent-hover-border hover:bg-zinc-950/94"
+                    onMouseLeave={handleCardMouseLeave}
+                    className="card-spotlight group relative flex flex-col justify-between rounded-2xl border border-white/14 bg-zinc-950/86 p-5 sm:p-6 backdrop-blur-md transition-[transform,border-color,background-color] duration-200 ease-out h-full accent-hover-border hover:bg-zinc-950/94"
                     style={{
                       boxShadow:
                         "0 20px 45px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08)",
+                      willChange: "transform",
                     }}
                   >
                     <span className="canvas-crosshair -top-[6px] -left-[6px] opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -649,23 +832,26 @@ export default function Home() {
                         </div>
                       </div>
 
-                      <a
-                        href={project.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block overflow-hidden rounded-xl border border-white/10 bg-zinc-900/60 transition-transform duration-300 group-hover:scale-[1.01]"
+                      {/* #14 — Live Motion Ken-Burns Hover Preview + Click to Open Case Study */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProjectIdx(project.key)}
+                        className="relative block w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/60 cursor-pointer text-start focus:outline-none"
                       >
-                        <div className="relative aspect-[16/9] w-full">
+                        <div className="relative aspect-[16/9] w-full overflow-hidden">
                           <Image
                             src={project.image}
                             alt={t.projectList[project.key].title}
                             fill
                             sizes="(max-width: 768px) 100vw, 50vw"
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            className="object-cover transition-transform duration-500 project-hover-motion"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-55 group-hover:opacity-25 transition-opacity" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-55 group-hover:opacity-30 transition-opacity" />
+                          <div className="pointer-events-none absolute bottom-2.5 end-2.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] text-zinc-200 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
+                            {t.projects.caseStudy} ↗
+                          </div>
                         </div>
-                      </a>
+                      </button>
 
                       <div className="mt-4">
                         <h3 className="text-xl font-bold tracking-tight text-white">
@@ -715,12 +901,19 @@ export default function Home() {
                             </svg>
                           </a>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProjectIdx(project.key)}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border accent-surface px-3.5 text-xs font-semibold transition-all hover:opacity-90 active:scale-95 cursor-pointer"
+                        >
+                          <span>{t.projects.caseStudy}</span>
+                        </button>
                         {project.git && (
                           <a
                             href={project.git}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-300 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white active:scale-95"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-300 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white active:scale-95"
                           >
                             <svg
                               aria-hidden="true"
@@ -757,7 +950,7 @@ export default function Home() {
                         )}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 </Reveal>
               );
             })}
@@ -835,7 +1028,6 @@ export default function Home() {
                 </div>
               </motion.a>
 
-              {/* Email Card with 1-Click Copy Button */}
               <motion.div
                 whileHover={{ y: -3, scale: 1.02 }}
                 transition={{ type: "spring", stiffness: 320, damping: 20 }}

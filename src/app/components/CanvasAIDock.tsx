@@ -101,10 +101,33 @@ const MODES: {
       </svg>
     ),
   },
+  {
+    id: "matrix",
+    labelEn: "Code Rain",
+    labelHe: "גשם קוד",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path strokeLinecap="round" d="M6 4v7m0 4v5M12 3v11m0 4v3M18 5v6m0 4v5" />
+      </svg>
+    ),
+  },
+  {
+    id: "stars",
+    labelEn: "Stars",
+    labelHe: "כוכבים",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4L12 3z" />
+        <circle cx="5" cy="18" r="1.2" fill="currentColor" />
+        <circle cx="19" cy="17" r="1.2" fill="currentColor" />
+      </svg>
+    ),
+  },
 ];
 
 const FX_ITEMS: { key: keyof CanvasEffects; labelEn: string; labelHe: string }[] = [
   { key: "glow", labelEn: "Neon Glow", labelHe: "זוהר" },
+  { key: "cursorTrail", labelEn: "Cursor Sparks", labelHe: "ניצוצות עכבר" },
   { key: "motionSmear", labelEn: "Trails", labelHe: "שובל" },
   { key: "pulse", labelEn: "Pulse", labelHe: "פעימה" },
   { key: "pixelate", labelEn: "Pixel", labelHe: "פיקסל" },
@@ -206,7 +229,7 @@ export default function CanvasAIDock({
               <div className="mb-2 text-xs font-medium text-zinc-400">
                 {isHe ? "סגנון רקע" : "Style"}
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5">
                 {MODES.map((m) => {
                   const active = activeMode === m.id;
                   return (

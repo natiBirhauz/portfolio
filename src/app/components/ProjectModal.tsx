@@ -1,0 +1,180 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useLang } from "../context/LangContext";
+
+export interface ProjectModalData {
+  index: string;
+  title: string;
+  highlight: string;
+  image: string;
+  link: string;
+  git: string | null;
+  download: string | null;
+  hideViewProject: boolean;
+  tags: readonly string[];
+  challenge: string;
+  architecture: string;
+  impact: string;
+}
+
+interface Props {
+  project: ProjectModalData | null;
+  onClose: () => void;
+}
+
+export default function ProjectModal({ project, onClose }: Props) {
+  const { lang, t } = useLang();
+  const isHe = lang === "he";
+
+  useEffect(() => {
+    if (!project) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [project, onClose]);
+
+  return (
+    <AnimatePresence>
+      {project && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            dir={isHe ? "rtl" : "ltr"}
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 14 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950/96 shadow-2xl"
+            style={{
+              boxShadow: "0 30px 80px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.1)",
+            }}
+          >
+            {/* Hero Image Banner */}
+            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
+              <Image
+                src={project.image}
+                alt={project.title}
+                fill
+                sizes="(max-width: 768px) 100vw, 672px"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/35 to-transparent" />
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isHe ? "סגור" : "Close"}
+                className="absolute top-3.5 end-3.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+
+              <div className="absolute bottom-4 inset-x-5 sm:inset-x-7">
+                <span className="font-mono text-xs font-semibold accent-text">
+                  {project.index} · {project.highlight}
+                </span>
+                <h3 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                  {project.title}
+                </h3>
+              </div>
+            </div>
+
+            {/* Technical Breakdown */}
+            <div className="p-5 sm:p-7 space-y-5">
+              <div className="grid grid-cols-1 gap-3.5">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider accent-text mb-1.5">
+                    {isHe ? "01 · האתגר" : "01 · The Challenge"}
+                  </div>
+                  <p className="text-sm text-zinc-200 leading-relaxed">{project.challenge}</p>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider accent-text mb-1.5">
+                    {isHe ? "02 · הארכיטקטורה" : "02 · Architecture"}
+                  </div>
+                  <p className="text-sm text-zinc-200 leading-relaxed">{project.architecture}</p>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider accent-text mb-1.5">
+                    {isHe ? "03 · תוצאה וערך" : "03 · Outcome & Impact"}
+                  </div>
+                  <p className="text-sm text-zinc-200 leading-relaxed">{project.impact}</p>
+                </div>
+              </div>
+
+              {/* Tech Tags */}
+              <div className="flex flex-wrap gap-1.5">
+                {project.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-xs text-zinc-300"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
+                {!project.hideViewProject && (
+                  <a
+                    href={project.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-black transition-all hover:bg-zinc-200 active:scale-95"
+                  >
+                    <span>{t.projects.viewProject}</span>
+                    <span>↗</span>
+                  </a>
+                )}
+                {project.git && (
+                  <a
+                    href={project.git}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 text-xs font-semibold text-zinc-200 transition-all hover:border-white/30 hover:text-white active:scale-95"
+                  >
+                    <span>GitHub</span>
+                    <span>↗</span>
+                  </a>
+                )}
+                {project.download && (
+                  <a
+                    href={project.download}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/15 px-5 text-xs font-bold text-amber-300 transition-all hover:bg-amber-500/25 active:scale-95"
+                  >
+                    <span>{t.projects.play}</span>
+                    <span>▶</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

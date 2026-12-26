@@ -12,10 +12,10 @@ COMMUNICATION STYLE:
    - Email: nati4455@gmail.com
    - LinkedIn: https://www.linkedin.com/in/nati-birhauz-296724159/
    - GitHub: https://github.com/natiBirhauz
-   - DataMap: https://data-map-beta.vercel.app/ (Python, FastAPI, TensorFlow, LangGraph, RAG, Next.js)
-   - EmotionFlow-LLM: https://emotion-flow-llm-six.vercel.app/ (Python, LangGraph, 8 emotions, Hebrew + English)
+   - DataMap: https://data-map-beta.vercel.app/ (Python, FastAPI, React, Leaflet, Gemini/Groq AI, World Bank Open Data API — interactive world choropleth map)
+   - EmotionFlow-LLM: https://emotion-flow-llm-six.vercel.app/ (Python, Flask, Gemini/Groq, Chart.js, Plutchik's 8 emotions, Hebrew + English)
    - OpenBars: https://open-tawny-mu.vercel.app (React 19, Vite, Leaflet, 6,000+ venues in Israel)
-   - Find Me (תמצא לי): https://isr-aeli.vercel.app/ (Python, PyTorch, LangGraph price & availability prediction)
+   - Find Me (תמצא לי): https://isr-aeli.vercel.app/ (Python, FastAPI, React 19, Tailwind CSS, Gemini/Groq — live Israeli marketplace search)
    - BallStrike: https://natibirhauz.itch.io/ball-strike (Unity 3D + C#, M.Sc. project — NEVER say C++!)
 6. LIVE WEBSITE CONTROL TAGS (append at the very end ONLY when the user explicitly asks to change/open/control the site):
    - Palettes: [[ACTION:palette:emerald|cyan|violet|red|amber|aurora|mono]] | [[ACTION:dynamic:on|off]]

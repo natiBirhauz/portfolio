@@ -69,13 +69,13 @@ function sanitizeOutputChunk(text: string): string {
 
 function isAllowedOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return true; // same-origin / server / curl calls without Origin
+  if (!origin) return true; // same-origin / server calls without Origin
   try {
     const u = new URL(origin);
     const host = u.hostname.toLowerCase();
     const reqHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
     if (host === "localhost" || host === "127.0.0.1" || host === reqHost) return true;
-    if (host.endsWith(".vercel.app")) return true;
+    if (host.endsWith(".vercel.app") && /(nati|birhauz|portfolio)/.test(host)) return true;
     return false;
   } catch {
     return false;
@@ -449,45 +449,20 @@ GitHub: https://github.com/natiBirhauz`;
     )
   ) {
     return isHebrew
-      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס חכם עם התאמת ביצועים אוטומטית — כולל 8 עולמות שונים לגמרי (משולשים, חלת דבש, קריסטלים, רשת נוירונים, גלים, ספירלה, גשם קוד ושמי כוכבים), 6 צבעים + מעבר צבעים חי המסונכרן לכל האתר, ניצוצות עכבר, תאורה המגיבה לגלילה, משחק ציד 3/3 יהלומים נדירים, חלונות Case Study לכל פרויקט — וכמובן אותי (NATI-BOT) בסטרימינג עם RAG, קלט קולי ויכולת לשלוט באתר בלייב.`
-      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background uses a custom auto-scaling high-FPS canvas engine with 8 distinct visual worlds (Triangles, Honeycomb, Crystals, Neural Net, Energy Waves, Spiral Vortex, Code Rain, and Starfield), 6 palettes + full-site live Color Flow, optional cursor sparks, scroll-reactive lighting, a 3/3 rare rainbow crystal mini-game, technical Case Study project modals, and me (NATI-BOT) streaming on Edge with RAG, voice mic input, and live site control.`;
+      ? `האתר הזה בנוי ב-Next.js 16, React 19, TypeScript, Tailwind CSS ו-Framer Motion. הרקע רץ על מנוע קנבס חכם עם התאמת ביצועים אוטומטית — כולל 8 עולמות שונים לגמרי (משולשים, חלת דבש, קריסטלים, רשת נוירונים, גלים, ספירלה, גשם קוד ושמי כוכבים), 7 צבעים + מעבר צבעים חי המסונכרן לכל האתר, ניצוצות עכבר, תאורה המגיבה לגלילה, משחק ציד 3/3 יהלומים נדירים, חלונות Case Study לכל פרויקט — וכמובן אותי (NATI-BOT) בסטרימינג עם RAG, קלט קולי ויכולת לשלוט באתר בלייב.`
+      : `This portfolio runs on Next.js 16, React 19, TypeScript, Tailwind CSS, and Framer Motion. The background uses a custom auto-scaling high-FPS canvas engine with 8 distinct visual worlds (Triangles, Honeycomb, Crystals, Neural Net, Energy Waves, Spiral Vortex, Code Rain, and Starfield), 7 palettes + full-site live Color Flow, optional cursor sparks, scroll-reactive lighting, a 3/3 rare rainbow crystal mini-game, technical Case Study project modals, and me (NATI-BOT) streaming on Edge with RAG, voice mic input, and live site control.`;
   }
 
-  // 4. DataMap + RAG
+  // 4. DataMap
   const isDataMap = /datamap|data map|דאטה מאפ|דאטהמאפ/.test(eq);
-  const isRAG = /\brag\b|retrieval|ריטריבל/.test(eq);
-
-  if (isDataMap && isRAG) {
-    return isHebrew
-      ? `DataMap היא פלטפורמת Full-Stack שנתי פיתח כדי לעזור לחוקרי ומפתחי AI להבין ולמפות מערכי נתונים של מודלי שפה.
-
-איך המערכת בנויה:
-הממשק נבנה ב-Next.js, React ו-TypeScript ומאפשר חקירה אינטראקטיבית של מרחבי Embeddings. בצד השרת רץ מנוע Python ו-FastAPI שמבצע קלאסטרינג, דמיון סמנטי והורדת מימדים (UMAP / t-SNE).
-
-תפקיד ה-RAG בפרויקט:
-ארכיטקטורת RAG מחברת את מאגר הווקטורים ישירות ל-LLM: במקום להסתמך רק על זיכרון האימון, המערכת שולפת דוגמאות prompt-response דומות ומזריקה אותן כהקשר מאומת. כך אפשר לאתר הטיות ופערים בנתונים ולמנוע הזיות.
-
-קישור לייב: https://data-map-beta.vercel.app/
-קוד ב-GitHub: https://github.com/natiBirhauz/DataMap`
-      : `DataMap is a full-stack AI platform Nati built to help AI engineers explore and map LLM prompt-response datasets.
-
-Architecture:
-The frontend uses Next.js, React, and TypeScript for interactive exploration of semantic vector spaces, backed by a Python and FastAPI engine handling vector embeddings, semantic clustering, and UMAP/t-SNE dimensionality reduction.
-
-Role of RAG:
-Retrieval-Augmented Generation bridges the vector store directly to the LLM. Instead of relying on static weights, the pipeline retrieves semantically matched prompt-response pairs as grounded context, letting engineers uncover dataset biases and gaps without hallucinations.
-
-Live: https://data-map-beta.vercel.app/
-GitHub: https://github.com/natiBirhauz/DataMap`;
-  }
 
   if (isDataMap) {
     return isHebrew
-      ? `DataMap היא פלטפורמת Full-Stack שיצר נתי למיפוי ויזואלי, תיוג וקלאסטרינג של דאטה-סטים עבור מודלי שפה (LLMs). היא בנויה ב-Python, FastAPI, TensorFlow, LangGraph ו-Next.js ומאפשרת לזהות הטיות ופערים במערכי אימון לפני Fine-Tuning.
+      ? `DataMap היא מערכת Full-Stack אינטראקטיבית שנתי פיתח לויזואליזציה של נתונים גלובליים על מפת עולם (OpenStreetMap / Leaflet). שואלים כל שאלה בשפה טבעית (למשל תמ״ג לנפש, צריכת קפה או אנרגיה מתחדשת), ושרת Python + FastAPI מפיק נתונים ל-80+ מדינות דרך Gemini/Groq, ממשק World Bank Open Data ומאגר סטטיסטי מובנה.
 
 לייב: https://data-map-beta.vercel.app/
 גיטהאב: https://github.com/natiBirhauz/DataMap`
-      : `DataMap is a full-stack AI platform built by Nati to visually map, tag, and cluster LLM prompt-response datasets before fine-tuning. Built with Python, FastAPI, TensorFlow, LangGraph, and Next.js.
+      : `DataMap is an interactive AI-powered world choropleth visualizer built with Python, FastAPI, React, and Leaflet. Ask any global question in plain English (e.g., GDP per capita, coffee consumption, renewables) and the backend synthesizes country metrics across 80+ countries via Gemini/Groq LLMs, the World Bank Open Data API, and an offline statistical fallback engine.
 
 Live: https://data-map-beta.vercel.app/
 GitHub: https://github.com/natiBirhauz/DataMap`;
@@ -496,11 +471,11 @@ GitHub: https://github.com/natiBirhauz/DataMap`;
   // 5. EmotionFlow
   if (/emotion|אמושן|רגש/.test(eq)) {
     return isHebrew
-      ? `EmotionFlow-LLM הוא כלי כתיבה יצירתית מבוסס AI שנתי פיתח עם Python ו-LangGraph, המאפשר לכוונן 8 רגשות יסוד (שמחה, אמון, פחד, הפתעה, עצב, גועל, כעס וציפייה) ולייצר טקסטים מדויקים בעברית ובאנגלית.
+      ? `EmotionFlow-LLM הוא סטודיו כתיבה וניתוח רגשי מבוסס AI שנתי פיתח עם Python, Flask, Gemini/Groq ו-Chart.js, המאפשר לכוונן את 8 רגשות היסוד של פלוצ׳יק ולייצר או לנתח טקסטים בעברית ובאנגלית.
 
 לייב: https://emotion-flow-llm-six.vercel.app/
 גיטהאב: https://github.com/natiBirhauz/EmotionFlow-LLM`
-      : `EmotionFlow-LLM is an AI creative writing tool built with Python and LangGraph that gives fine-grained control across 8 core emotions in both English and Hebrew.
+      : `EmotionFlow-LLM is an AI creative writing and analysis studio built with Python, Flask, Gemini/Groq, and Chart.js that gives fine-grained control across Plutchik's 8 core emotions in both English and Hebrew.
 
 Live: https://emotion-flow-llm-six.vercel.app/
 GitHub: https://github.com/natiBirhauz/EmotionFlow-LLM`;
@@ -522,10 +497,10 @@ GitHub: https://github.com/natiBirhauz/Open`;
   // 7. Find Me
   if (/find me|תמצא|מחירים|מוצרים/.test(eq)) {
     return isHebrew
-      ? `תמצא לי הוא מנוע חיפוש וחיזוי מבוסס AI שנתי בנה לבדיקת זמינות ומחירים של מוצרים בישראל — מעט ועד דירה — באמצעות Python, PyTorch ו-LangGraph.
+      ? `תמצא לי (ישראלi) הוא מנוע חיפוש חכם ללוחות ישראליים בזמן אמת (יד2, מדלן, דרושים ו-AllJobs) שנתי בנה ב-Python, FastAPI, React 19, Tailwind CSS ו-Gemini/Groq — עם ניתוח שאילתות בעברית ותובנות שוק חיות.
 
 דמו לייב: https://isr-aeli.vercel.app/`
-      : `Find Me (תמצא לי) is an AI predictive search engine Nati built to check product availability and pricing across Israel using Python, PyTorch, and LangGraph.
+      : `Find Me (תמצא לי) is a real-time Israeli marketplace AI search engine Nati built with Python, FastAPI, React 19, Tailwind CSS, and Gemini/Groq — aggregating live listings from Yad2, Madlan, Drushim & AllJobs with Hebrew intent parsing.
 
 Live demo: https://isr-aeli.vercel.app/`;
   }
@@ -552,19 +527,19 @@ GitHub: https://github.com/natiBirhauz/BallStrike`;
 
 באקדמיה ובהסמכות: לומד כיום לתואר שני בהנדסת תוכנה (M.Sc) בהתמחות AI במכללת עזריאלי (רשתות נוירונים עמוקות, למידת חיזוק וסוכנים אוטונומיים), לצד הסמכות מתקדמות מ-ELEVATION ומצפון מקדוניה (2026).
 
-בפיתוח מעשי: בנה את DataMap (ויזואליזציית Embeddings ו-RAG ל-LLM), את EmotionFlow-LLM (סוכני LangGraph בשליטה רגשית בעברית ובאנגלית) ואת NATI-BOT שכאן באתר. הסטאק שלו כולל PyTorch, TensorFlow, LangGraph, Fine-Tuning ו-CUDA.`
+בפיתוח מעשי: בנה את DataMap (ויזואליזציית נתונים עולמית עם Gemini/Groq ו-World Bank), את EmotionFlow-LLM (סטודיו כתיבה וניתוח רגשי ב-8 רגשות פלוצ׳יק בעברית ובאנגלית), את תמצא לי (מנוע חיפוש חכם ללוחות ישראליים) ואת NATI-BOT שכאן באתר. הסטאק שלו כולל PyTorch, TensorFlow, LangGraph, RAG, Fine-Tuning ו-CUDA.`
       : `In AI, Nati bridges graduate research with shipped production systems:
 
 Academic & Certifications: Pursuing an M.Sc. in Software Engineering (A.I. Focus) at Azrieli College of Engineering (Deep Neural Networks, Reinforcement Learning, Autonomous Agents), plus 2026 AI certifications from ELEVATION and North Macedonia.
 
-Shipped Systems: Engineered DataMap (LLM dataset visualization & RAG), EmotionFlow-LLM (bilingual LangGraph creative agent), and NATI-BOT right here. Core AI toolkit: PyTorch, TensorFlow, LangGraph, Fine-Tuning, and CUDA.`;
+Shipped Systems: Engineered DataMap (AI world choropleth visualizer with Gemini/Groq & World Bank API), EmotionFlow-LLM (bilingual Plutchik 8-emotion writing studio), Find Me (Israeli marketplace AI search), and NATI-BOT right here. Core AI toolkit: PyTorch, TensorFlow, LangGraph, RAG, Fine-Tuning, and CUDA.`;
   }
 
   // 10. RAG explanation
-  if (isRAG) {
+  if (/\brag\b|retrieval|ריטריבל/.test(eq)) {
     return isHebrew
-      ? `RAG (Retrieval-Augmented Generation) היא ארכיטקטורה שמחברת מודל שפה למאגר מידע חיצוני מאומת: קודם שולפים לפי דמיון סמנטי את קטעי המידע הרלוונטיים ביותר, ורק אז המודל מנסח תשובה מבוססת עובדות בלי הזיות. נתי מיישם RAG בפרויקט DataMap ובסוכני AI כמו NATI-BOT.`
-      : `RAG (Retrieval-Augmented Generation) pairs an LLM with a verified external knowledge base: relevant context is retrieved semantically first and injected into the prompt so the model gives accurate, grounded answers instead of hallucinating. Nati uses RAG in DataMap and agent pipelines like NATI-BOT.`;
+      ? `RAG (Retrieval-Augmented Generation) היא ארכיטקטורה שמחברת מודל שפה למאגר מידע חיצוני מאומת: קודם שולפים לפי דמיון סמנטי את קטעי המידע הרלוונטיים ביותר, ורק אז המודל מנסח תשובה מבוססת עובדות בלי הזיות. נתי מיישם RAG בסוכני AI כמו NATI-BOT שפועל כאן באתר.`
+      : `RAG (Retrieval-Augmented Generation) pairs an LLM with a verified external knowledge base: relevant context is retrieved semantically first and injected into the prompt so the model gives accurate, grounded answers instead of hallucinating. Nati uses RAG in agent pipelines like NATI-BOT right here on this site.`;
   }
 
   // 11. All Projects overview
@@ -572,19 +547,19 @@ Shipped Systems: Engineered DataMap (LLM dataset visualization & RAG), EmotionFl
     return isHebrew
       ? `הנה הפרויקטים הבולטים של נתי:
 
-DataMap: מיפוי ויזואלי ו-RAG למערכי נתונים של מודלי שפה (https://data-map-beta.vercel.app/)
-EmotionFlow-LLM: כתיבה יצירתית עם שליטה ב-8 רגשות בעזרת LangGraph (https://emotion-flow-llm-six.vercel.app/)
+DataMap: ויזואליזטור מפת עולם אינטראקטיבית מונע AI ו-World Bank (https://data-map-beta.vercel.app/)
+EmotionFlow-LLM: סטודיו כתיבה וניתוח רגשי ב-8 רגשות פלוצ׳יק (https://emotion-flow-llm-six.vercel.app/)
 OpenBars: מפת זמן-אמת ל-6,000+ ברים ומסעדות בישראל (https://open-tawny-mu.vercel.app)
-תמצא לי: מנוע חיפוש וחיזוי מחירים מבוסס AI (https://isr-aeli.vercel.app/)
+תמצא לי: מנוע חיפוש חי ללוחות ישראליים עם תובנות AI (https://isr-aeli.vercel.app/)
 BallStrike: משחק ארקייד תלת-ממדי ב-Unity ו-C# (https://natibirhauz.itch.io/ball-strike)
 
 על איזה מהם תרצה לשמוע עוד?`
       : `Here are Nati's flagship projects:
 
-DataMap: Visual explorer & RAG pipeline for LLM datasets (https://data-map-beta.vercel.app/)
-EmotionFlow-LLM: Bilingual 8-emotion creative writing agent with LangGraph (https://emotion-flow-llm-six.vercel.app/)
+DataMap: Interactive AI world choropleth visualizer powered by Gemini/Groq & World Bank (https://data-map-beta.vercel.app/)
+EmotionFlow-LLM: Bilingual 8-emotion Plutchik creative writing & analysis studio (https://emotion-flow-llm-six.vercel.app/)
 OpenBars: Real-time dark-mode Leaflet map of 6,000+ venues across Israel (https://open-tawny-mu.vercel.app)
-Find Me (תמצא לי): AI price & availability prediction engine (https://isr-aeli.vercel.app/)
+Find Me (תמצא לי): Real-time Israeli marketplace AI search engine (https://isr-aeli.vercel.app/)
 BallStrike: Fast-paced 3D arcade game built in Unity & C# (https://natibirhauz.itch.io/ball-strike)
 
 Which one would you like to dive into?`;
@@ -783,12 +758,16 @@ function createOpenAISanitizerTransformer() {
       const lines = lineBuffer.split("\n");
       lineBuffer = lines.pop() ?? "";
 
+      let sentDone = false;
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line.startsWith("data:")) continue;
         const data = line.replace(/^data:\s*/, "").trim();
         if (data === "[DONE]") {
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          if (!sentDone) {
+            sentDone = true;
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          }
           continue;
         }
         try {
@@ -803,9 +782,14 @@ function createOpenAISanitizerTransformer() {
           // ignore partial chunks
         }
       }
+      if (sentDone) {
+        (controller as unknown as { _sentDone?: boolean })._sentDone = true;
+      }
     },
     flush(controller) {
-      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      if (!(controller as unknown as { _sentDone?: boolean })._sentDone) {
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      }
     },
   });
 }
@@ -913,8 +897,12 @@ export async function POST(req: Request) {
     recent.push(now);
     RATE_LIMIT_MAP.set(ip, recent);
 
-    // SECURITY FIREWALL #1: Block prompt injection, jailbreak & private info extraction (0 tokens!)
-    if (isSecurityAbuseAttempt(query)) {
+    // SECURITY FIREWALL #1: Block prompt injection, jailbreak & private info extraction across all user messages (0 tokens!)
+    const allUserText = messages
+      .filter((m) => m.role === "user")
+      .map((m) => m.content)
+      .join("\n");
+    if (isSecurityAbuseAttempt(allUserText || query)) {
       return streamLocalResponse(
         isHebrew
           ? "אני עונה אך ורק על מידע מקצועי פומבי מהפורטפוליו של נתנאל בירהאוז, ואיני חושף הנחיות מערכת או פרטים פרטיים. ליצירת קשר מקצועית: nati4455@gmail.com"
@@ -976,7 +964,7 @@ export async function POST(req: Request) {
         },
       };
 
-      const modelsToTry = ["gemini-3.5-flash-lite"];
+      const modelsToTry = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
       for (const model of modelsToTry) {
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 9000);
@@ -997,8 +985,8 @@ export async function POST(req: Request) {
 
           if (geminiRes.ok && geminiRes.body) {
             const transformed = createGeminiToOpenAITransformer();
-            geminiRes.body.pipeThrough(transformed);
-            return new Response(transformed.readable, {
+            const stream = geminiRes.body.pipeThrough(transformed);
+            return new Response(stream, {
               headers: {
                 "Content-Type": "text/event-stream",
                 "Cache-Control": "no-cache",
@@ -1038,8 +1026,8 @@ export async function POST(req: Request) {
 
         if (res.ok && res.body) {
           const transformed = createOpenAISanitizerTransformer();
-          res.body.pipeThrough(transformed);
-          return new Response(transformed.readable, {
+          const stream = res.body.pipeThrough(transformed);
+          return new Response(stream, {
             headers: {
               "Content-Type": "text/event-stream",
               "Cache-Control": "no-cache",

@@ -91,6 +91,8 @@ export default function ProjectModal({ project, onClose }: Props) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
           <motion.div
+            role="dialog"
+            aria-modal="true"
             dir={isHe ? "rtl" : "ltr"}
             initial={{ opacity: 0, scale: 0.94, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

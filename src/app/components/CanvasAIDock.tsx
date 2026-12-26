@@ -222,7 +222,7 @@ export default function CanvasAIDock({
                       : "border-white/12 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white"
                   }`}
                 >
-                  {paused ? (isHe ? "▶" : "▶") : "⏸"}
+                  {paused ? "▶" : "⏸"}
                 </button>
                 <button
                   type="button"

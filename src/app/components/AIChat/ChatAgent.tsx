@@ -122,6 +122,7 @@ export default function ChatAgent() {
     setVoiceSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
     return () => {
       recognitionRef.current?.stop();
+      abortControllerRef.current?.abort();
     };
   }, []);
 

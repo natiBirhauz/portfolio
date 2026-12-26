@@ -82,20 +82,20 @@ export const AGENT_DOCS: AgentDoc[] = [
   {
     id: "datamap",
     title: "Project DataMap",
-    keywords: ["datamap", "dataset", "embeddings", "clustering", "umap", "rag", "prompt", "דאטה", "מאפ", "פרויקט"],
+    keywords: ["datamap", "dataset", "world", "map", "choropleth", "leaflet", "world bank", "דאטה", "מאפ", "מפה", "פרויקט"],
     textEn:
-      "DataMap (https://data-map-beta.vercel.app/ | GitHub: https://github.com/natiBirhauz/DataMap) is a full-stack AI platform to map, explore, tag, and visualize LLM prompt-response datasets using vector embeddings, semantic clustering, RAG retrieval, Python, FastAPI, TensorFlow, LangGraph, and Next.js.",
+      "DataMap (https://data-map-beta.vercel.app/ | GitHub: https://github.com/natiBirhauz/DataMap) is an interactive AI-powered world choropleth visualizer built with Python, FastAPI, React, Leaflet, Gemini/Groq LLMs, and the World Bank Open Data API. Users ask any global question in plain English and explore color-coded metrics across 80+ countries.",
     textHe:
-      "DataMap (לייב: https://data-map-beta.vercel.app/ | גיטהאב: https://github.com/natiBirhauz/DataMap) היא מערכת Full-Stack לחקירה, מיפוי סמנטי וויזואליזציה של מאגרי Prompt-Response למודלי שפה (LLMs), המסייעת לזהות הטיות ופערים במערכי אימון באמצעות Embeddings, קלאסטרינג, RAG, פייתון, FastAPI ו-Next.js.",
+      "DataMap (לייב: https://data-map-beta.vercel.app/ | גיטהאב: https://github.com/natiBirhauz/DataMap) היא מערכת Full-Stack לויזואליזציה של נתונים עולמיים על מפת Leaflet אינטראקטיבית באמצעות Python, FastAPI, React, מודלי Gemini/Groq וממשק World Bank Open Data.",
   },
   {
     id: "emotionflow",
     title: "Project EmotionFlow-LLM",
-    keywords: ["emotionflow", "emotion", "writing", "creative", "langgraph", "אמושן", "רגש", "כתיבה"],
+    keywords: ["emotionflow", "emotion", "writing", "creative", "plutchik", "flask", "אמושן", "רגש", "כתיבה"],
     textEn:
-      "EmotionFlow-LLM (https://emotion-flow-llm-six.vercel.app/ | GitHub: https://github.com/natiBirhauz/EmotionFlow-LLM) is a bilingual AI creative writing assistant built with LangGraph and Python that gives fine-grained control over emotional tone across 8 core emotions in both English and Hebrew.",
+      "EmotionFlow-LLM (https://emotion-flow-llm-six.vercel.app/ | GitHub: https://github.com/natiBirhauz/EmotionFlow-LLM) is a bilingual AI creative writing and analysis studio built with Python, Flask, Gemini/Groq, Vanilla JS, and Chart.js that gives fine-grained control over Plutchik's 8 core emotions in both English and Hebrew.",
     textHe:
-      "EmotionFlow-LLM (לייב: https://emotion-flow-llm-six.vercel.app/ | גיטהאב: https://github.com/natiBirhauz/EmotionFlow-LLM) הוא כלי כתיבה יצירתית מבוסס AI שנבנה עם LangGraph ופייתון, המאפשר שליטה מדויקת בגוון הרגשי של טקסטים לפי 8 רגשות יסוד, בעברית ובאנגלית.",
+      "EmotionFlow-LLM (לייב: https://emotion-flow-llm-six.vercel.app/ | גיטהאב: https://github.com/natiBirhauz/EmotionFlow-LLM) הוא כלי כתיבה וניתוח רגשי מבוסס AI שנבנה עם Python, Flask, Gemini/Groq ו-Chart.js, המאפשר שליטה מדויקת ב-8 רגשות היסוד של פלוצ׳יק בעברית ובאנגלית.",
   },
   {
     id: "openbars",
@@ -111,9 +111,9 @@ export const AGENT_DOCS: AgentDoc[] = [
     title: "Projects Find Me (תמצא לי) and BallStrike",
     keywords: ["find", "tmtza", "price", "ballstrike", "unity", "game", "csharp", "תמצא", "מחירים", "משחק", "יוניטי"],
     textEn:
-      "Find Me / תמצא לי (https://isr-aeli.vercel.app/) is an AI search engine predicting consumer prices and product availability across Israel using Python, PyTorch, and LangGraph. BallStrike (GitHub: https://github.com/natiBirhauz/BallStrike | Play: https://natibirhauz.itch.io/ball-strike) is a fast-paced 3D arcade dodging game built in Unity with C# and custom physics as an M.Sc. project.",
+      "Find Me / תמצא לי (https://isr-aeli.vercel.app/) is a real-time Israeli marketplace AI search engine built with Python, FastAPI, React 19, Tailwind CSS, and Gemini/Groq, aggregating live listings from Yad2, Madlan, Drushim & AllJobs with Hebrew intent parsing. BallStrike (GitHub: https://github.com/natiBirhauz/BallStrike | Play: https://natibirhauz.itch.io/ball-strike) is a fast-paced 3D arcade dodging game built in Unity with C# and custom physics as an M.Sc. project.",
     textHe:
-      "תמצא לי (https://isr-aeli.vercel.app/) הוא מנוע חיפוש וחיזוי מבוסס AI לזמינות ומחירי מוצרים בישראל באמצעות Python, PyTorch ו-LangGraph. BallStrike (גיטהאב: https://github.com/natiBirhauz/BallStrike | משחק: https://natibirhauz.itch.io/ball-strike) הוא משחק ארקייד תלת-ממדי מהיר שפותח ב-Unity עם C# ומנוע פיזיקה מותאם במסגרת לימודי התואר השני.",
+      "תמצא לי (https://isr-aeli.vercel.app/) הוא מנוע חיפוש חכם ללוחות ישראליים בזמן אמת (יד2, מדלן, דרושים ו-AllJobs) שנבנה עם Python, FastAPI, React 19, Tailwind CSS ו-Gemini/Groq. BallStrike (גיטהאב: https://github.com/natiBirhauz/BallStrike | משחק: https://natibirhauz.itch.io/ball-strike) הוא משחק ארקייד תלת-ממדי מהיר שפותח ב-Unity עם C# ומנוע פיזיקה מותאם במסגרת לימודי התואר השני.",
   },
   {
     id: "portfolio-site",

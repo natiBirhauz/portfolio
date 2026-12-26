@@ -95,39 +95,39 @@ const he = {
   projectList: [
     {
       title: "DataMap",
-      highlight: "Embeddings • RAG • FastAPI",
+      highlight: "FastAPI • Leaflet • Gemini AI",
       description:
-        "פלטפורמת Full-Stack לחוקרי ומפתחי AI למיפוי ויזואלי, קלאסטרינג ותיוג של דאטה-סטים (Prompt–Response) לפני אימון וכיוונון מודלי שפה.",
+        "ויזואליזטור מפת עולם אינטראקטיבית מונע AI: שואלים כל שאלה גלובלית בשפה טבעית והמערכת מייצרת ומציגה מפת Choropleth צבעונית על OpenStreetMap בזמן אמת.",
       challenge:
-        "מערכי אימון ל-LLMs מכילים אלפי זוגות Prompt–Response שקשה מאוד לראות בהם הטיות, כפילויות ופערים סמנטיים בטבלאות טקסט רגילות.",
+        "הפיכת שאלות חופשיות על נתונים עולמיים (תמ״ג לנפש, צריכת קפה, אנרגיה מתחדשת ועוד) למפה מדויקת ומהירה עם כיסוי רחב וזמינות מלאה ללא תלות במפתח בתשלום.",
       architecture:
-        "שרת Python + FastAPI המחשב Embeddings וקטוריים ומבצע הורדת ממדים וקלאסטרינג (UMAP/t-SNE) יחד עם צינור RAG, וממשק Next.js אינטראקטיבי לחקירה, תיוג וסינון בזמן אמת.",
+        "שרת Python + FastAPI המנתב שאילתות בין Gemini/Groq, ממשק World Bank Open Data ומאגר נתונים אוף-ליין, וממשק React + Leaflet עם Tooltips, מקרא דינמי ו-Fallback מלא בצד הלקוח.",
       impact:
-        "מאפשר למהנדסי AI לאתר פערים ונקודות חולשה בדאטה-סט תוך דקות במקום שעות, ולשפר משמעותית את איכות ה-Fine-Tuning.",
+        "מאפשר לחקור ולהשוות מגמות גלובליות בין 80+ מדינות תוך שניות בחוויה ויזואלית אינטואיטיבית וחינמית לגמרי.",
     },
     {
       title: "EmotionFlow",
-      highlight: "LangGraph • 8 רגשות • דו-לשוני",
+      highlight: "Flask • 8 רגשות • דו-לשוני",
       description:
-        "סטודיו כתיבה יצירתית מונע AI עם שליטה מדויקת ב-8 ממדי רגש — לסיפורים, מיילים ופיטצ׳ים בעברית ובאנגלית.",
+        "סטודיו כתיבה וניתוח רגשי מונע AI עם שליטה מדויקת ב-8 רגשות היסוד של פלוצ׳יק — לסיפורים, מיילים ופיטצ׳ים בעברית ובאנגלית.",
       challenge:
-        "מודלי שפה נוטים לייצר טקסט גנרי בטון אחיד — קשה לשלוט בגוון הרגשי המדויק, במיוחד בשפה העברית.",
+        "מודלי שפה נוטים לייצר טקסט גנרי בטון אחיד — קשה לשלוט בגוון הרגשי המדויק ולנתח כל משפט בנפרד, במיוחד בשפה העברית.",
       architecture:
-        "גרף סוכנים מבוסס LangGraph ו-Python המתרגם סליידרים של 8 רגשות יסוד להנחיות סגנון מובנות וללולאת ביקורת עצמית, עטוף בממשק ווב מהיר ודו-לשוני.",
+        "שרת Python + Flask המתחבר ל-Gemini ו-Groq עם מנוע רגשי מקומי כגיבוי, גלגל פלוצ׳יק אינטראקטיבי בקנבס, צביעת משפטים לפי רגש וגרפי Chart.js.",
       impact:
-        "שליטה עקבית ומדויקת באופי הטקסט בעברית ובאנגלית — אידיאלי לפיטצ׳ים, שיווק וכתיבה יצירתית.",
+        "שליטה עקבית ומדויקת באופי הטקסט וניתוח רגשי מיידי בעברית ובאנגלית — אידיאלי לפיטצ׳ים, שיווק וכתיבה יצירתית.",
     },
     {
       title: "תמצא לי",
-      highlight: "PyTorch • חיזוי מחירים",
+      highlight: "FastAPI • סריקה חיה • AI",
       description:
-        "מנוע חיפוש וחיזוי חכם לבדיקת זמינות ומחירים של כל מוצר בישראל — מעט ועד דירה.",
+        "מנוע חיפוש חכם ללוחות ישראליים בזמן אמת (יד2, מדלן, דרושים, AllJobs וזאפ) עם ניתוח שאילתות בעברית ותובנות שוק מבוססות AI.",
       challenge:
-        "מחירי מוצרים וזמינות מלאי בישראל מפוזרים בין עשרות פלטפורמות ללא מבנה אחיד.",
+        "מודעות נדל״ן, רכב, דרושים ויד שנייה בישראל מפוזרות בין עשרות אתרים ללא סינון אחיד או סיכום מחירים מהיר.",
       architecture:
-        "צינור חיפוש וחיזוי מבוסס Python, PyTorch ו-LangGraph המנרמל שאילתות חופשיות ומפיק הערכת מחיר וזמינות חכמה.",
+        "שרת Python + FastAPI עם מנתח כוונות NLP בעברית, סריקה חיה מול לוחות ישראליים ותמצית שוק חכמה ב-Gemini/Groq, לצד ממשק React 19 + Tailwind CSS.",
       impact:
-        "הדגמה עובדת של חיפוש צרכני חכם שמקצר משמעותית את זמן השוואת המחירים לכל סוג מוצר.",
+        "מרכז תוצאות אמיתיות מלוחות מובילים בישראל במקום אחד ומקצר משמעותית את זמן השוואת המחירים והחיפוש.",
     },
     {
       title: "BallStrike",
@@ -256,39 +256,39 @@ const en: Translations = {
   projectList: [
     {
       title: "DataMap",
-      highlight: "Embeddings • RAG • FastAPI",
+      highlight: "FastAPI • Leaflet • Gemini AI",
       description:
-        "Full-stack AI platform to visually map, cluster, and tag LLM prompt–response datasets before fine-tuning.",
+        "Interactive AI-powered world choropleth visualizer: ask any global question in plain English and explore color-coded country metrics live on OpenStreetMap.",
       challenge:
-        "LLM fine-tuning corpora contain thousands of prompt–response pairs where semantic gaps, duplicates, and biases remain invisible in flat tables.",
+        "Turning open-ended global questions (GDP per capita, coffee consumption, renewables) into accurate, fast, zero-downtime interactive maps without requiring paid API keys.",
       architecture:
-        "Python + FastAPI backend computing vector embeddings, UMAP/t-SNE clustering, and RAG retrieval paired with an interactive Next.js explorer for visual tagging.",
+        "Python + FastAPI backend orchestrating Gemini/Groq LLMs, the World Bank Open Data API, and a curated statistical fallback, paired with a React + Leaflet choropleth UI with hover tooltips.",
       impact:
-        "Lets AI engineers spot dataset imbalances in minutes instead of hours, dramatically boosting fine-tuning data quality.",
+        "Lets users explore and compare global trends across 80+ countries in seconds with instant client-side resilience.",
     },
     {
       title: "EmotionFlow",
-      highlight: "LangGraph • 8 Emotions • Bilingual",
+      highlight: "Flask • 8 Emotions • Bilingual",
       description:
-        "AI creative writing studio with fine-grained control across 8 emotional dimensions for stories, pitches, and posts in English and Hebrew.",
+        "Bilingual AI creative writing & analysis studio with fine-grained control across Plutchik's 8 core emotions for stories, emails, and pitches in English and Hebrew.",
       challenge:
-        "Off-the-shelf LLMs default to a generic tone, making subtle emotional control notoriously difficult — especially in Hebrew.",
+        "Off-the-shelf LLMs default to a generic tone, making precise emotional calibration and sentence-level feedback difficult — especially in Hebrew.",
       architecture:
-        "LangGraph + Python agent workflow translating 8 emotional sliders into structured style directives and self-critique passes inside a sleek bilingual web UI.",
+        "Python + Flask backend integrating Gemini & Groq with a local emotion engine fallback, interactive Canvas Plutchik Wheel, sentence-level emotion coloring, and Chart.js analytics.",
       impact:
-        "Delivers reliable, emotionally calibrated writing across English and Hebrew for pitches, marketing, and storytelling.",
+        "Delivers calibrated emotional writing and instant text emotion analysis across English and Hebrew with zero sign-in required.",
     },
     {
       title: "Find Me",
-      highlight: "PyTorch • Price Prediction",
+      highlight: "FastAPI • Live Search • AI",
       description:
-        "AI search and price-prediction engine checking real-time product availability and pricing across Israel — from a pen to a house.",
+        "Real-time Israeli marketplace AI search engine aggregating live listings from Yad2, Madlan, Drushim, AllJobs & Zap with Hebrew NLP parsing and market insights.",
       challenge:
-        "Consumer pricing and stock availability across Israel are fragmented across dozens of unstructured marketplaces.",
+        "Real estate, vehicle, job, and secondhand listings in Israel are scattered across dozens of platforms with inconsistent structure and pricing.",
       architecture:
-        "Python, PyTorch, and LangGraph search-prediction pipeline normalizing free-text queries into structured price & availability estimates.",
+        "Python + FastAPI backend with a rule-based Hebrew intent parser, live marketplace scraping, and Gemini/Groq market summaries, served through a React 19 + Tailwind CSS frontend.",
       impact:
-        "Demonstrates rapid AI-assisted consumer price discovery across virtually any product category.",
+        "Unifies live Israeli classifieds into one fast search bar with instant price range insights and direct listing links.",
     },
     {
       title: "BallStrike",

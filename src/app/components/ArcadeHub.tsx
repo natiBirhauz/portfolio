@@ -21,36 +21,11 @@ const ALL_GAMES: {
   id: Exclude<ActiveArcadeGame, "none">;
   icon: string;
   desktopOnly?: boolean;
-  titleHe: string;
-  titleEn: string;
-  descHe: string;
-  descEn: string;
+  title: string;
 }[] = [
-  {
-    id: "defender",
-    icon: "🎯",
-    titleHe: "Polygon Defender · Roguelike",
-    titleEn: "Polygon Defender · Roguelike",
-    descHe: "גלים, בוס 3D ענק ובחירת שיפורים בין שלבים (ירי משולש, ברקים, רחפן ועוד!)",
-    descEn: "Waves, giant 3D Boss & Roguelike upgrades between waves!",
-  },
-  {
-    id: "stars",
-    icon: "✨",
-    desktopOnly: true,
-    titleHe: "Star Combo",
-    titleEn: "Star Combo",
-    descHe: "חבר כמה שיותר כוכבים ברצף מהיר וסגור לולאות Nova לקומבו ענק!",
-    descEn: "Chain rapid star combos & close Constellation Loops for Nova bursts!",
-  },
-  {
-    id: "neural",
-    icon: "🧠",
-    titleHe: "Neural Path",
-    titleEn: "Neural Path",
-    descHe: "זהה ושחזר נתיבי פולסים ברשת הנוירונים — הולך ומתחזק בכל שלב!",
-    descEn: "Trace firing neural pathways across the synaptic grid — escalates every level!",
-  },
+  { id: "defender", icon: "🎯", title: "Polygon Defender" },
+  { id: "stars", icon: "✨", desktopOnly: true, title: "Star Combo" },
+  { id: "neural", icon: "🧠", title: "Neural Path" },
 ];
 
 export default function ArcadeHub({
@@ -360,17 +335,12 @@ export default function ArcadeHub({
                         onSelectGame(g.id);
                         setMenuOpen(false);
                       }}
-                      className="flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/[0.03] p-2.5 text-start text-zinc-200 transition-all hover:border-white/28 hover:bg-white/[0.07] cursor-pointer"
+                      className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-start text-zinc-100 transition-all hover:border-white/30 hover:bg-white/[0.09] cursor-pointer"
                     >
-                      <span className="text-base leading-none mt-0.5">{g.icon}</span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white">
-                          {isHe ? g.titleHe : g.titleEn}
-                        </div>
-                        <div className="text-[11px] text-zinc-400 leading-snug mt-0.5">
-                          {isHe ? g.descHe : g.descEn}
-                        </div>
-                      </div>
+                      <span className="text-base leading-none">{g.icon}</span>
+                      <span className="text-xs font-bold text-white tracking-tight">
+                        {g.title}
+                      </span>
                     </button>
                   ))}
                 </div>

@@ -89,7 +89,7 @@ const PROJECTS = [
   {
     key: 5,
     index: "06",
-    category: "ai" as const,
+    category: "games" as const,
     images: ["/sts2-ai.jpg", "/previews/sts2-dashboard.png"],
     link: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
     git: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
@@ -1066,10 +1066,18 @@ export default function Home() {
                           {project.index} · {t.projectList[project.key].highlight}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="h-1.5 w-1.5 rounded-full accent-dot" />
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                            {t.projects.verified}
-                          </span>
+                          {!project.hideViewProject ? (
+                            <>
+                              <span className="h-1.5 w-1.5 rounded-full accent-dot" />
+                              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                                {t.projects.verified}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                              {project.download ? "itch.io" : "GitHub"}
+                            </span>
+                          )}
                         </div>
                       </div>
 

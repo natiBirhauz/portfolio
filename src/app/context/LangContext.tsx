@@ -155,15 +155,15 @@ const he = {
     },
     {
       title: "Slay the Spire 2 AI",
-      highlight: "PyTorch PPO • מוד C# • RL",
+      highlight: "רשת נוירונים • PyTorch PPO • מוד C#",
       description:
-        "מערכת למידת חיזוק (Reinforcement Learning) מקצה לקצה המאמנת סוכן Maskable PPO לשחק Slay the Spire 2 דרך מוד C# (.NET 9) מותאם ודשבורד טלמטריה חי.",
+        "בניית רשת נוירונים (Reinforcement Learning) הלומדת מאפס לשחק Slay the Spire 2 על גרסת משחק ספציפית — תוך הרצת עד 14 חלונות משחק במקביל ומעקב חי ב-Spire-ELO.",
       challenge:
-        "שילוב מנוע RL ב-PyTorch עם משחק Godot חי ללא API רשמי, תוך אכיפת חוקיות מוחלטת של 111 פעולות קרב ומסכים שונים במקביל על עשרות אינסטנסים.",
+        "לגרום לרשת נוירונים ללמוד לשחק משחק קלפים אסטרטגי מורכב (כרגע על Ironclad) ישירות מתוך המשחק האמיתי בלי API רשמי, תוך סינון מוחלט של מהלכים לא-חוקיים.",
       architecture:
-        "מוד C# (.NET 9) החודר למנהלי הקרב ב-Godot ומשדר מצב (211 ממדים + מסכת 111 פעולות חוקיות) דרך TCP JSON אל סביבה מווקטרת ב-Python, מאמן Maskable PPO ב-PyTorch, מפקח 24/7 ודשבורד חי עם Spire-ELO.",
+        "האימון עובד ב-4 שלבים פשוטים: (1) מוד C# (.NET 9) קורא מהמשחק את מצב הקרב והמהלכים החוקיים; (2) רשת Maskable PPO (201K פרמטרים) בוחרת פעולה; (3) המשחק מבצע ומחזיר תגמול (HP, קומה, ניצחון); (4) המשקלים מתעדכנים במקביל על 4–14 משחקים ומטפסים מ-L0 ל-L5.",
       impact:
-        "מדגים יכולת הנדסית נדירה המשלבת Reverse Engineering, C#, PyTorch RL, מערכות מבוזרות וטלמטריה — כולל מצב Demo מלא ללא צורך במשחק.",
+        "פרויקט מתפתח עם Roadmap ברור: תמיכה בשאר הגיבורים, למידת בחירת מסלול במפה, סינרגיות חפיסה וטיפוס ב-Ascension 1–20 — כולל מצב Demo מלא ללא צורך במשחק.",
     },
   ],
   contact: {
@@ -328,15 +328,15 @@ const en: Translations = {
     },
     {
       title: "Slay the Spire 2 AI",
-      highlight: "PyTorch PPO • C# Mod • RL",
+      highlight: "Neural Net • PyTorch PPO • C# Mod",
       description:
-        "End-to-end Reinforcement Learning system training a Maskable PPO agent to play Slay the Spire 2 via a custom C# (.NET 9) game mod and live web telemetry dashboard.",
+        "Training a Reinforcement Learning neural network from scratch to play a specific build of Slay the Spire 2 — running up to 14 parallel game instances with live Spire-ELO telemetry.",
       challenge:
-        "Connecting a PyTorch RL engine to a live Godot/.NET game with no official API while enforcing strict 111-action legality masking across parallel headless instances.",
+        "Teaching a neural network to master a complex deckbuilding roguelike (starting with Ironclad) directly inside the live Godot game with no official API and strict 111-action legality.",
       architecture:
-        "Custom C# (.NET 9) mod hooking Godot combat/run managers over loopback TCP JSON (211-dim state + 111-dim legal mask) into a vectorized Python Maskable PPO trainer, 24/7 self-healing supervisor, and Spire-ELO dashboard.",
+        "4-stage loop: (1) C# (.NET 9) mod reads live state & legal moves; (2) Maskable PPO net (201K params) picks an action; (3) Game executes & returns HP/floor/win reward; (4) PPO updates weights across 4–14 parallel runs climbing L0→L5 Spire-ELO.",
       impact:
-        "Showcases deep systems & ML engineering across C# modding, PyTorch RL, headless orchestration, and observability — complete with a zero-install mock simulator demo.",
+        "Active RL project with a clear Roadmap: multi-hero expansion, learned map pathing, deck/relic synergy embeddings, and Ascension 1–20 climbing — plus a zero-install Demo mode.",
     },
   ],
   contact: {

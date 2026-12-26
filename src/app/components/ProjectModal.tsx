@@ -29,31 +29,20 @@ export default function ProjectModal({ project, onClose }: Props) {
   const { lang, t } = useLang();
   const isHe = lang === "he";
   const [imgIdx, setImgIdx] = useState(0);
-  const [canZoom, setCanZoom] = useState(false);
-  const [lens, setLens] = useState<{ active: boolean; x: number; y: number; px: number; py: number }>({
-    active: false,
-    x: 0,
-    y: 0,
-    px: 50,
-    py: 50,
-  });
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     setImgIdx(0);
-    setLens((l) => ({ ...l, active: false }));
+    setLightboxOpen(false);
   }, [project?.index]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setCanZoom(window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768);
-    }
-  }, []);
 
   useEffect(() => {
     if (!project) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") {
+      if (e.key === "Escape") {
+        if (lightboxOpen) setLightboxOpen(false);
+        else onClose();
+      } else if (e.key === "ArrowRight") {
         setImgIdx((i) => (i + 1) % project.images.length);
       } else if (e.key === "ArrowLeft") {
         setImgIdx((i) => (i - 1 + project.images.length) % project.images.length);
@@ -65,19 +54,9 @@ export default function ProjectModal({ project, onClose }: Props) {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [project, onClose]);
+  }, [project, lightboxOpen, onClose]);
 
   const currentImg = project?.images[imgIdx] || project?.images[0] || "";
-
-  const handleBannerMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!canZoom) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const px = Math.min(100, Math.max(0, (x / rect.width) * 100));
-    const py = Math.min(100, Math.max(0, (y / rect.height) * 100));
-    setLens({ active: true, x, y, px, py });
-  };
 
   return (
     <AnimatePresence>
@@ -104,13 +83,10 @@ export default function ProjectModal({ project, onClose }: Props) {
               boxShadow: "0 30px 80px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.1)",
             }}
           >
-            {/* Interactive Multi-Screenshot Banner + #18 Live Magnifying Glass Lens (Desktop) */}
+            {/* Interactive Multi-Screenshot Banner (Click to open Fullscreen Lightbox) */}
             <div
-              onMouseMove={handleBannerMove}
-              onMouseLeave={() => setLens((l) => ({ ...l, active: false }))}
-              className={`relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-zinc-900 ${
-                canZoom ? "cursor-zoom-in" : ""
-              }`}
+              onClick={() => currentImg && setLightboxOpen(true)}
+              className="group relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-zinc-900 cursor-zoom-in"
             >
               <AnimatePresence mode="wait">
                 <motion.div
@@ -126,34 +102,24 @@ export default function ProjectModal({ project, onClose }: Props) {
                     alt={`${project.title} ${imgIdx + 1}`}
                     fill
                     sizes="(max-width: 768px) 100vw, 672px"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                 </motion.div>
               </AnimatePresence>
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/25 to-transparent" />
 
-              {/* #18 — Crisp 2.2x Magnifying Lens following cursor */}
-              {canZoom && lens.active && currentImg && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute z-30 h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-2xl"
-                  style={{
-                    left: lens.x,
-                    top: lens.y,
-                    borderColor: "var(--accent-light)",
-                    backgroundImage: `url(${currentImg})`,
-                    backgroundRepeat: "no-repeat",
-                    backgroundSize: "240% 240%",
-                    backgroundPosition: `${lens.px}% ${lens.py}%`,
-                    boxShadow: "0 12px 34px rgba(0,0,0,0.85), 0 0 18px rgba(var(--accent-rgb), 0.45)",
-                  }}
-                />
-              )}
+              {/* Subtle Expand Hint on Hover */}
+              <div className="pointer-events-none absolute bottom-4 end-4 z-20 flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-3 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
+                <span>🔍</span>
+                <span>{isHe ? "לחץ להגדלה" : "Click to expand"}</span>
+              </div>
 
               <button
                 type="button"
-                onClick={onClose}
-                onMouseEnter={() => setLens((l) => ({ ...l, active: false }))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClose();
+                }}
                 aria-label={isHe ? "סגור" : "Close"}
                 className="absolute top-3.5 end-3.5 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black hover:text-white cursor-pointer"
               >
@@ -166,7 +132,7 @@ export default function ProjectModal({ project, onClose }: Props) {
               {project.images.length > 1 && (
                 <div
                   dir="ltr"
-                  onMouseEnter={() => setLens((l) => ({ ...l, active: false }))}
+                  onClick={(e) => e.stopPropagation()}
                   className="absolute top-3.5 start-3.5 z-40 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-1 backdrop-blur-md"
                 >
                   <button
@@ -284,6 +250,43 @@ export default function ProjectModal({ project, onClose }: Props) {
               </div>
             </div>
           </motion.div>
+
+          {/* Fullscreen HD Lightbox */}
+          <AnimatePresence>
+            {lightboxOpen && currentImg && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxOpen(false);
+                }}
+                className="fixed inset-0 z-[70] flex items-center justify-center bg-black/92 p-4 sm:p-8 backdrop-blur-md cursor-zoom-out"
+              >
+                <div
+                  className="relative w-full max-w-6xl max-h-[90vh] aspect-[16/9]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Image
+                    src={currentImg}
+                    alt={`${project.title} full view`}
+                    fill
+                    sizes="95vw"
+                    className="object-contain rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(false)}
+                    aria-label={isHe ? "סגור תצוגה מוגדלת" : "Close fullscreen preview"}
+                    className="absolute -top-3 -end-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-zinc-900/90 text-white hover:bg-zinc-800 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>

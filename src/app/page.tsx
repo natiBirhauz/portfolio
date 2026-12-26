@@ -90,7 +90,7 @@ const PROJECTS = [
     key: 5,
     index: "06",
     category: "games" as const,
-    images: ["/sts2-ai.jpg", "/previews/sts2-dashboard.png"],
+    images: ["/sts2-gameplay.png", "/previews/sts2-dashboard.png", "/sts2-ai.jpg"],
     link: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
     git: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
     tags: ["Python", "PyTorch", "C# .NET 9", "Maskable PPO", "RL"],

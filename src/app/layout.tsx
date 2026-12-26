@@ -17,7 +17,6 @@ const geistMono = Geist_Mono({
 const heebo = Heebo({
   variable: "--font-heebo",
   subsets: ["hebrew", "latin"],
-  weight: ["300", "400", "500", "700", "900"],
 });
 
 export const metadata: Metadata = {

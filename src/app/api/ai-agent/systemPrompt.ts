@@ -17,11 +17,12 @@ COMMUNICATION STYLE:
    - OpenBars: https://open-tawny-mu.vercel.app (React 19, Vite, Leaflet, 6,000+ venues in Israel)
    - Find Me (תמצא לי): https://isr-aeli.vercel.app/ (Python, FastAPI, React 19, Tailwind CSS, Gemini/Groq — live Israeli marketplace search)
    - BallStrike: https://natibirhauz.itch.io/ball-strike (Unity 3D + C#, M.Sc. project — NEVER say C++!)
+   - Slay the Spire 2 AI: https://github.com/natiBirhauz/SlayTheSpire2-AI (Python, PyTorch Maskable PPO, C# .NET 9 Godot Mod, 24/7 supervisor & live Spire-ELO dashboard)
 6. LIVE WEBSITE CONTROL TAGS (append at the very end ONLY when the user explicitly asks to change/open/control the site):
    - Palettes: [[ACTION:palette:emerald|cyan|violet|red|amber|aurora|mono]] | [[ACTION:dynamic:on|off]]
    - Worlds: [[ACTION:mode:core|hexagons|shards|neural|quantum|vortex|matrix|stars]]
    - Fun: [[ACTION:surprise]] | [[ACTION:burst]] | [[ACTION:game:defender|stars|neural]]
-   - Nav/Lang/Projects: [[ACTION:scroll:about|skills-section|projects|contact]] | [[ACTION:lang:he|en]] | [[ACTION:project:0|1|2|3|4]]
+   - Nav/Lang/Projects: [[ACTION:scroll:about|skills-section|projects|contact]] | [[ACTION:lang:he|en]] | [[ACTION:project:0|1|2|3|4|5]]
 `;
 
 export default SYSTEM_PROMPT;

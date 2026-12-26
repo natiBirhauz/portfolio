@@ -153,6 +153,18 @@ const he = {
       impact:
         "פלטפורמת גילוי בילויים חיה ומהירה המכסה את כל ישראל בחוויית מובייל ודסקטופ חלקה.",
     },
+    {
+      title: "Slay the Spire 2 AI",
+      highlight: "PyTorch PPO • מוד C# • RL",
+      description:
+        "מערכת למידת חיזוק (Reinforcement Learning) מקצה לקצה המאמנת סוכן Maskable PPO לשחק Slay the Spire 2 דרך מוד C# (.NET 9) מותאם ודשבורד טלמטריה חי.",
+      challenge:
+        "שילוב מנוע RL ב-PyTorch עם משחק Godot חי ללא API רשמי, תוך אכיפת חוקיות מוחלטת של 111 פעולות קרב ומסכים שונים במקביל על עשרות אינסטנסים.",
+      architecture:
+        "מוד C# (.NET 9) החודר למנהלי הקרב ב-Godot ומשדר מצב (211 ממדים + מסכת 111 פעולות חוקיות) דרך TCP JSON אל סביבה מווקטרת ב-Python, מאמן Maskable PPO ב-PyTorch, מפקח 24/7 ודשבורד חי עם Spire-ELO.",
+      impact:
+        "מדגים יכולת הנדסית נדירה המשלבת Reverse Engineering, C#, PyTorch RL, מערכות מבוזרות וטלמטריה — כולל מצב Demo מלא ללא צורך במשחק.",
+    },
   ],
   contact: {
     eyebrow: "בוא נדבר",
@@ -313,6 +325,18 @@ const en: Translations = {
         "React 19 + Vite + Leaflet with spatial clustering, instant 0–40km distance filtering, search, and a night-friendly dark-mode UI.",
       impact:
         "Fast nationwide nightlife & dining discovery platform delivering buttery performance on both desktop and mobile.",
+    },
+    {
+      title: "Slay the Spire 2 AI",
+      highlight: "PyTorch PPO • C# Mod • RL",
+      description:
+        "End-to-end Reinforcement Learning system training a Maskable PPO agent to play Slay the Spire 2 via a custom C# (.NET 9) game mod and live web telemetry dashboard.",
+      challenge:
+        "Connecting a PyTorch RL engine to a live Godot/.NET game with no official API while enforcing strict 111-action legality masking across parallel headless instances.",
+      architecture:
+        "Custom C# (.NET 9) mod hooking Godot combat/run managers over loopback TCP JSON (211-dim state + 111-dim legal mask) into a vectorized Python Maskable PPO trainer, 24/7 self-healing supervisor, and Spire-ELO dashboard.",
+      impact:
+        "Showcases deep systems & ML engineering across C# modding, PyTorch RL, headless orchestration, and observability — complete with a zero-install mock simulator demo.",
     },
   ],
   contact: {

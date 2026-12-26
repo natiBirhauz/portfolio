@@ -86,6 +86,17 @@ const PROJECTS = [
     download: null,
     hideViewProject: false,
   },
+  {
+    key: 5,
+    index: "06",
+    category: "ai" as const,
+    images: ["/sts2-ai.jpg"],
+    link: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
+    git: "https://github.com/natiBirhauz/SlayTheSpire2-AI",
+    tags: ["Python", "PyTorch", "C# .NET 9", "Maskable PPO", "RL"],
+    download: null,
+    hideViewProject: true,
+  },
 ] as const;
 
 const MODE_CYCLE: CanvasAIMode[] = [

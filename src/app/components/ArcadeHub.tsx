@@ -381,20 +381,28 @@ export default function ArcadeHub({
           <motion.button
             type="button"
             dir={isHe ? "rtl" : "ltr"}
-            whileHover={{ scale: 1.04 }}
+            whileHover={{ scale: 1.05, y: -2 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={isHe ? "פתח משחקים" : "Open Arcade"}
-            className={`flex items-center gap-2 rounded-full border px-3.5 py-2.5 shadow-xl backdrop-blur-md transition-all cursor-pointer ${
+            style={{
+              boxShadow: menuOpen
+                ? "0 0 28px -4px var(--accent-glow, rgba(16,185,129,0.65)), 0 14px 32px rgba(0,0,0,0.85)"
+                : "0 0 22px -6px var(--accent-glow, rgba(16,185,129,0.5)), 0 10px 28px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.22)",
+            }}
+            className={`group flex items-center gap-2.5 rounded-full border px-4 py-2.5 sm:px-5 sm:py-3 backdrop-blur-xl transition-all duration-200 cursor-pointer ${
               menuOpen
                 ? "accent-surface bg-zinc-900/95 text-white"
-                : "border-white/15 bg-zinc-950/90 text-zinc-200 accent-hover-border hover:text-white"
+                : "border-white/30 bg-zinc-900/92 text-white hover:border-white/55 hover:bg-zinc-800/95"
             }`}
           >
-            <span className="text-sm leading-none">🎮</span>
-            <span className="text-xs font-semibold tracking-tight">
+            <span className="text-base leading-none">🎮</span>
+            <span className="text-xs sm:text-[13px] font-bold tracking-tight text-white">
               {isHe ? "משחקים" : "Arcade"}
+            </span>
+            <span className="hidden sm:inline rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-100">
+              {visibleGames.length}
             </span>
           </motion.button>
         </div>

@@ -552,6 +552,7 @@ EmotionFlow-LLM: סטודיו כתיבה וניתוח רגשי ב-8 רגשות �
 OpenBars: מפת זמן-אמת ל-6,000+ ברים ומסעדות בישראל (https://open-tawny-mu.vercel.app)
 תמצא לי: מנוע חיפוש חי ללוחות ישראליים עם תובנות AI (https://isr-aeli.vercel.app/)
 BallStrike: משחק ארקייד תלת-ממדי ב-Unity ו-C# (https://natibirhauz.itch.io/ball-strike)
+Slay the Spire 2 AI: סוכן למידת חיזוק Maskable PPO ב-PyTorch + מוד C# (.NET 9) (https://github.com/natiBirhauz/SlayTheSpire2-AI)
 
 על איזה מהם תרצה לשמוע עוד?`
       : `Here are Nati's flagship projects:
@@ -561,6 +562,7 @@ EmotionFlow-LLM: Bilingual 8-emotion Plutchik creative writing & analysis studio
 OpenBars: Real-time dark-mode Leaflet map of 6,000+ venues across Israel (https://open-tawny-mu.vercel.app)
 Find Me (תמצא לי): Real-time Israeli marketplace AI search engine (https://isr-aeli.vercel.app/)
 BallStrike: Fast-paced 3D arcade game built in Unity & C# (https://natibirhauz.itch.io/ball-strike)
+Slay the Spire 2 AI: End-to-end Maskable PPO Reinforcement Learning + C# .NET 9 game mod (https://github.com/natiBirhauz/SlayTheSpire2-AI)
 
 Which one would you like to dive into?`;
   }

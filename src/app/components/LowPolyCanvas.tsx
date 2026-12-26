@@ -753,7 +753,7 @@ export default function LowPolyCanvas({
 
       // LAYER 2.5: AMBIENT SHOOTING COMETS + IDLE MIDNIGHT METEOR SHOWER (strictly behind page!)
       if (!isPaused && activeGameRef.current === "none") {
-        if (time - lastActivityTime > 18000 && !isIdleShower) {
+        if (time - lastActivityTime > 9000 && !isIdleShower) {
           isIdleShower = true;
           nextCometTime = time;
         }

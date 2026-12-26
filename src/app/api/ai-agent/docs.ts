@@ -116,6 +116,15 @@ export const AGENT_DOCS: AgentDoc[] = [
       "תמצא לי (https://isr-aeli.vercel.app/) הוא מנוע חיפוש חכם ללוחות ישראליים בזמן אמת (יד2, מדלן, דרושים ו-AllJobs) שנבנה עם Python, FastAPI, React 19, Tailwind CSS ו-Gemini/Groq. BallStrike (גיטהאב: https://github.com/natiBirhauz/BallStrike | משחק: https://natibirhauz.itch.io/ball-strike) הוא משחק ארקייד תלת-ממדי מהיר שפותח ב-Unity עם C# ומנוע פיזיקה מותאם במסגרת לימודי התואר השני.",
   },
   {
+    id: "sts2-ai",
+    title: "Project Slay the Spire 2 AI",
+    keywords: ["slay", "spire", "sts2", "rl", "reinforcement", "ppo", "mod", "godot", "pytorch", "סליי", "למידת חיזוק", "מוד"],
+    textEn:
+      "Slay the Spire 2 AI (GitHub: https://github.com/natiBirhauz/SlayTheSpire2-AI) is an end-to-end Reinforcement Learning system training a Maskable Actor-Critic (PPO) PyTorch agent to play Slay the Spire 2 through a custom C# (.NET 9) Godot game mod over loopback TCP JSON, featuring 211-dim state extraction, 111-dim legal action masking, parallel headless orchestration, a 24/7 supervisor, Spire-ELO tracking, and a zero-install mock demo mode.",
+    textHe:
+      "Slay the Spire 2 AI (גיטהאב: https://github.com/natiBirhauz/SlayTheSpire2-AI) היא מערכת למידת חיזוק (RL) מקצה לקצה המאמנת סוכן Maskable PPO ב-PyTorch לשחק Slay the Spire 2 דרך מוד C# (.NET 9) מותאם ל-Godot בתקשורת TCP JSON, עם 211 ממדי מצב, מסכת 111 פעולות חוקיות, הרצה מקבילית headless, מפקח 24/7, מדד Spire-ELO ומצב Demo מלא ללא צורך במשחק.",
+  },
+  {
     id: "portfolio-site",
     title: "Interactive Portfolio Architecture and NATI-BOT",
     keywords: ["portfolio", "website", "site", "canvas", "polygons", "lowpoly", "bot", "natibot", "matrix", "stars", "voice", "arcade", "game", "אתר", "פורטפוליו", "פוליגונים", "רקע", "בוט", "משחק"],

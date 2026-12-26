@@ -350,29 +350,44 @@ export default function CanvasAIDock({
       <motion.button
         type="button"
         dir={isHe ? "rtl" : "ltr"}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
+        whileHover={{ scale: 1.05, y: -2 }}
+        whileTap={{ scale: 0.96 }}
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-label={isHe ? "פתח הגדרות רקע" : "Toggle background panel"}
-        className={`group flex items-center gap-2 rounded-full border px-4 py-2.5 shadow-xl backdrop-blur-md transition-all duration-200 cursor-pointer ${
+        style={{
+          boxShadow: isOpen
+            ? "0 0 28px -4px var(--accent-glow, rgba(16,185,129,0.65)), 0 14px 32px rgba(0,0,0,0.85)"
+            : "0 0 22px -6px var(--accent-glow, rgba(16,185,129,0.5)), 0 10px 28px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.22)",
+        }}
+        className={`group flex items-center gap-2.5 rounded-full border px-4 py-2.5 sm:px-5 sm:py-3 backdrop-blur-xl transition-all duration-200 cursor-pointer ${
           isOpen
             ? "accent-surface bg-zinc-900/95 text-white"
-            : "border-white/15 bg-zinc-950/90 text-zinc-200 accent-hover-border hover:text-white"
+            : "border-white/30 bg-zinc-900/92 text-white hover:border-white/55 hover:bg-zinc-800/95"
         }`}
       >
-        <span
-          className={`h-2.5 w-2.5 rounded-full ${
-            dynamicColors
-              ? "bg-gradient-to-tr from-emerald-400 via-sky-400 to-violet-500 animate-spin"
-              : `bg-gradient-to-tr ${activePaletteObj.swatchClass}`
-          }`}
-          style={dynamicColors ? { animationDuration: "4s" } : undefined}
-        />
-        <span className="text-xs font-semibold tracking-tight">
+        <span className="relative flex h-3 w-3 items-center justify-center">
+          <span
+            className={`absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping ${
+              dynamicColors
+                ? "bg-gradient-to-tr from-emerald-400 via-sky-400 to-violet-500"
+                : `bg-gradient-to-tr ${activePaletteObj.swatchClass}`
+            }`}
+            style={{ animationDuration: "2.8s" }}
+          />
+          <span
+            className={`relative h-2.5 w-2.5 rounded-full ${
+              dynamicColors
+                ? "bg-gradient-to-tr from-emerald-400 via-sky-400 to-violet-500 animate-spin"
+                : `bg-gradient-to-tr ${activePaletteObj.swatchClass}`
+            }`}
+            style={dynamicColors ? { animationDuration: "4s" } : undefined}
+          />
+        </span>
+        <span className="text-xs sm:text-[13px] font-bold tracking-tight text-white">
           {isHe ? "עיצוב רקע" : "Background"}
         </span>
-        <span className="hidden sm:inline rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-zinc-400 group-hover:text-zinc-200">
+        <span className="hidden sm:inline rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-100">
           {dynamicColors
             ? isHe
               ? "חי"

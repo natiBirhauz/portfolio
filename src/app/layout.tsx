@@ -21,6 +21,7 @@ const heebo = Heebo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://portfolio-natibirhauz.vercel.app"),
   title: "נתנאל (נתי) בירהאוז | מהנדס AI ומפתח Full-Stack",
   description:
     "הפורטפוליו האינטראקטיבי של נתנאל בירהאוז — סוכני AI אוטונומיים, מערכות RAG, פיתוח Full-Stack, ו-NATI-BOT.",
@@ -30,6 +31,13 @@ export const metadata: Metadata = {
       "סוכני AI אוטונומיים, מערכות RAG, פרויקטי Full-Stack אינטראקטיביים ו-NATI-BOT.",
     type: "website",
     locale: "he_IL",
+    images: [{ url: "/Picture.webp", width: 800, height: 800, alt: "Netanel Birhauz" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Netanel (Nati) Birhauz | AI Software Engineer & Full-Stack",
+    description: "Autonomous AI agents, RAG pipelines, Full-Stack web apps & NATI-BOT.",
+    images: ["/Picture.webp"],
   },
 };
 

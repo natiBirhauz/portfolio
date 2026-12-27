@@ -146,14 +146,7 @@ export default function Navbar() {
             onClick={(e) => handleNavClick(e, "#about")}
             className="group flex items-center gap-2 transition-opacity hover:opacity-85"
           >
-            <div className="relative flex h-8 w-8 items-center justify-center rounded-xl border accent-surface font-mono text-xs font-bold shadow-sm transition-transform duration-200 group-hover:scale-105">
-              NB
-              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full accent-dot opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 accent-dot" />
-              </span>
-            </div>
-            <span className="hidden text-xs font-semibold tracking-tight text-zinc-100 sm:inline-block">
+            <span className="text-xs sm:text-sm font-semibold tracking-tight text-zinc-100">
               {t.hero.title}
             </span>
           </a>

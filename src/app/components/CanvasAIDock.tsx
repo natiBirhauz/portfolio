@@ -185,7 +185,7 @@ export default function CanvasAIDock({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            dir={isHe ? "rtl" : "ltr"}
+            dir="rtl"
             initial={{ opacity: 0, y: 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
@@ -349,7 +349,7 @@ export default function CanvasAIDock({
       {/* Compact Floating Trigger */}
       <motion.button
         type="button"
-        dir={isHe ? "rtl" : "ltr"}
+        dir="rtl"
         whileHover={{ scale: 1.05, y: -2 }}
         whileTap={{ scale: 0.96 }}
         onClick={() => setIsOpen((prev) => !prev)}

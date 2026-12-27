@@ -99,7 +99,7 @@ export default function TokenAttentionPanel({ text, isHe }: Props) {
         className="mt-3 rounded-xl border border-white/10 bg-black/55 p-3.5"
       >
         <div
-          dir={isHe ? "rtl" : "ltr"}
+          dir="rtl"
           className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2.5"
         >
           <span className="font-mono font-semibold accent-text">

@@ -105,7 +105,7 @@ export default function ArcadeHub({
       <AnimatePresence>
         {activeGame !== "none" && (
           <motion.div
-            dir={isHe ? "rtl" : "ltr"}
+            dir="rtl"
             initial={{ opacity: 0, y: -18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -18, scale: 0.96 }}
@@ -313,7 +313,7 @@ export default function ArcadeHub({
           <AnimatePresence>
             {menuOpen && (
               <motion.div
-                dir={isHe ? "rtl" : "ltr"}
+                dir="rtl"
                 initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.96 }}
@@ -350,7 +350,7 @@ export default function ArcadeHub({
 
           <motion.button
             type="button"
-            dir={isHe ? "rtl" : "ltr"}
+            dir="rtl"
             whileHover={{ scale: 1.05, y: -2 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setMenuOpen((v) => !v)}

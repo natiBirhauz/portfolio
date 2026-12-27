@@ -72,7 +72,7 @@ export default function ProjectModal({ project, onClose }: Props) {
           <motion.div
             role="dialog"
             aria-modal="true"
-            dir={isHe ? "rtl" : "ltr"}
+            dir="rtl"
             initial={{ opacity: 0, scale: 0.94, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 14 }}

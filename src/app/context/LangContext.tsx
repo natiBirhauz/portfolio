@@ -382,7 +382,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+    document.documentElement.dir = "rtl";
   }, [lang]);
 
   const setLanguage = useCallback((next: Lang) => {
@@ -408,7 +408,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LangContext.Provider value={{ lang, t: translations[lang], toggle, setLanguage }}>
-      <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
+      <div dir="rtl" lang={lang}>
         {children}
       </div>
     </LangContext.Provider>
